@@ -19,7 +19,8 @@ module VX_cache_tag_clear_check #(
 );
     reg [NUM_WAYS-1:0] pending_clear;
 
-    for (genvar way = 0; way < NUM_WAYS; ++way) begin : g_clear
+    genvar way;
+    for (way = 0; way < NUM_WAYS; way = way + 1) begin : g_clear
         always @(posedge clk) begin
             if (reset)
                 pending_clear[way] <= 1'b0;
@@ -32,17 +33,16 @@ module VX_cache_tag_clear_check #(
     // A lookup is a stage-0 request whose hit result is used, including
     // replays. The mask allows unaffected ways to hit.
     always @(posedge clk) begin
-        if (!reset && !stall && lookup_valid && pending_clear != '0) begin
-            assert ((tag_matches & pending_clear) === {NUM_WAYS{1'b0}})
-            else begin
-                failures <= failures + 1;
-                if (FATAL_ON_FAILURE)
-                    $fatal(1, "Tag hit after clear: set=%0d cleared=%b matches=%b",
-                           line_idx, pending_clear, tag_matches);
-                else
-                    $display("ASSERTION FAILED: tag hit after clear: set=%0d cleared=%b matches=%b",
-                             line_idx, pending_clear, tag_matches);
-            end
+        // 10.3 needs a procedural check in place of immediate assert syntax.
+        if (!reset && !stall && lookup_valid && pending_clear != '0
+            && (tag_matches & pending_clear) !== {NUM_WAYS{1'b0}}) begin
+            failures <= failures + 1;
+            if (FATAL_ON_FAILURE)
+                $fatal(1, "Tag hit after clear: set=%0d cleared=%b matches=%b",
+                       line_idx, pending_clear, tag_matches);
+            else
+                $display("ASSERTION FAILED: tag hit after clear: set=%0d cleared=%b matches=%b",
+                         line_idx, pending_clear, tag_matches);
         end
     end
 endmodule
