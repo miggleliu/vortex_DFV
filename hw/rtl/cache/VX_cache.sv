@@ -83,6 +83,7 @@ module VX_cache import VX_gpu_pkg::*; #(
     input wire              dfv_stall_dcache_fill_rsp,
     input wire [15:0]        dfv_fill_bank_mask,
     input wire              dfv_stall_dcache_core_req,
+    input wire [31:0]       dfv_tag_hold,
     input wire [15:0]       dfv_throttle_threshold,
     input wire [15:0]       dfv_bank_throttle_threshold,
     output dfv_collision_t dfv_collision [NUM_BANKS],
@@ -367,7 +368,7 @@ module VX_cache import VX_gpu_pkg::*; #(
     wire [NUM_BANKS-1:0] per_bank_core_req_valid;
     wire [NUM_BANKS-1:0] per_bank_core_req_ready;
 
-    assign per_bank_core_req_fire = per_bank_core_req_valid & per_bank_mem_req_ready;
+    assign per_bank_core_req_fire = per_bank_core_req_valid & per_bank_core_req_ready;
 
 `ifdef PERF_ENABLE
     wire [PERF_CTR_BITS-1:0] perf_collisions;
@@ -478,6 +479,14 @@ module VX_cache import VX_gpu_pkg::*; #(
         assign dfv_collision[bank_id].natural_count = dfv_bank_natural_edge_count;
         assign dfv_collision[bank_id].dfv_count = dfv_bank_dfv_edge_count;
 
+        wire hold_core_req, hold_last_init;
+        if (bank_id < 16) begin : g_tag_hold
+            assign hold_core_req = dfv_tag_hold[bank_id];
+            assign hold_last_init = dfv_tag_hold[16 + bank_id];
+        end else begin : g_no_tag_hold
+            assign {hold_core_req, hold_last_init} = 2'b00;
+        end
+
         VX_cache_bank #(
             .BANK_ID      (bank_id),
             .INSTANCE_ID  (`SFORMATF(("%s-bank%0d", INSTANCE_ID, bank_id))),
@@ -508,6 +517,9 @@ module VX_cache import VX_gpu_pkg::*; #(
         `endif
 
             // Core request
+            .dfv_enable         (dfv_enable),
+            .dfv_hold_core_req  (hold_core_req),
+            .dfv_hold_last_init (hold_last_init),
             .core_req_valid     (per_bank_core_req_valid[bank_id]),
             .core_req_addr      (per_bank_core_req_addr[bank_id]),
             .core_req_rw        (per_bank_core_req_rw[bank_id]),

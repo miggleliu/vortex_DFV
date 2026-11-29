@@ -49,6 +49,7 @@ STALL_TYPES = [
     ("dcache",       "VX_CSR_DFV_DCACHE_FILL_REQ_STALL"),
     ("fill",         "VX_CSR_DFV_DCACHE_FILL_RSP_STALL"),
     ("dcache_core",  "VX_CSR_DFV_DCACHE_CORE_REQ_STALL"),
+    ("cache_tag_raw", None),  # Host arms the core-request and final-init DCRs together.
 ]
 # VX_CSR_DFV_WRITEBACK_STALL is excluded from STALL_TYPES and always forced to 0.
 
@@ -77,11 +78,13 @@ DEFAULT_BANK_THROTTLE_THRESHOLD = 0x1800 #0x0100
 # Type 1: observe every cache bank and the I-cache/D-cache arbiter through CSRs.
 # Existing injection settings are retained; a zero event count is valid, not coverage.
 COMBOS_TYPE1 = [
-    {"stalls": (False, False, False, False), "label": "none",
+    {"stalls": (False, False, False, False, False), "label": "none",
      "release_threshold": 0xF000, "release_forever": 0},
-    {"stalls": (True,  True,  False, False), "label": "icache_fill_req_N_dcache_fill_req",
+    {"stalls": (True,  True,  False, False, False), "label": "icache_fill_req_N_dcache_fill_req",
      "release_threshold": 0xF000, "release_forever": 0},
-    {"stalls": (False, False, True,  True),  "label": "dcache_fill_rsp_N_dcache_core_req",
+    {"stalls": (False, False, True,  True, False),  "label": "dcache_fill_rsp_N_dcache_core_req",
+     "release_threshold": 0xF000, "release_forever": 0},
+    {"stalls": (False, False, False, False, True), "label": "cache_tag_raw",
      "release_threshold": 0xF000, "release_forever": 0},
 ]
 
@@ -94,24 +97,24 @@ COMBOS_TYPE1 = [
 # extract_throttle_reached() already counts every occurrence, not just the
 # first, so no script-side change was needed beyond this CSR flip.
 COMBOS_TYPE2 = [
-    {"stalls": (False, False, False, False), "label": "none",
+    {"stalls": (False, False, False, False, False), "label": "none",
     "release_threshold": 0xFFF6, "release_forever": 0, "set_threshold": 0x1000},
-    {"stalls": (True,  False, False, False), "label": "icache_fill_req_backpressure",
+    {"stalls": (True,  False, False, False, False), "label": "icache_fill_req_backpressure",
     "release_threshold": 0xFFF6, "release_forever": 0, "set_threshold": 0x1000},
-    {"stalls": (False, False, True,  False), "label": "dcache_fill_rsp_backpressure",
+    {"stalls": (False, False, True,  False, False), "label": "dcache_fill_rsp_backpressure",
     "release_threshold": 0xFFF6, "release_forever": 0, "set_threshold": 0x1000},
 ]
 
 # Type 3: asymmetric slowdown — stall only bank 0, let other banks proceed.
 # release_forever=0: stall cycles on/off via LFSR2 to create intermittent bank 0 pressure.
 COMBOS_TYPE3 = [
-    {"stalls": (False, False, False, False), "label": "none",
+    {"stalls": (False, False, False, False, False), "label": "none",
      "release_threshold": 0xFFF4, "release_forever": 0, "set_threshold": 0x0200},
-    {"stalls": (False, False, True,  False), "label": "dcache_fill_rsp_bank0_slowdown",
+    {"stalls": (False, False, True,  False, False), "label": "dcache_fill_rsp_bank0_slowdown",
      "fill_bank_mask": 0x1, "release_threshold": 0xFFF4, "release_forever": 0, "set_threshold": 0x1000},
-    {"stalls": (False, False, True,  False), "label": "dcache_fill_rsp_bank01_slowdown",
+    {"stalls": (False, False, True,  False, False), "label": "dcache_fill_rsp_bank01_slowdown",
      "fill_bank_mask": 0x3, "release_threshold": 0xFFF4, "release_forever": 0, "set_threshold": 0x1000},
-    {"stalls": (False, False, True,  False), "label": "dcache_fill_rsp_bank012_slowdown",
+    {"stalls": (False, False, True,  False, False), "label": "dcache_fill_rsp_bank012_slowdown",
      "fill_bank_mask": 0x7, "release_threshold": 0xFFF4, "release_forever": 0, "set_threshold": 0x1000},
 ]
 
@@ -173,6 +176,8 @@ def patch_kernel(app, combo_dict):
     bank_thr_thresh = combo_dict.get("bank_throttle_threshold", DEFAULT_BANK_THROTTLE_THRESHOLD)
 
     for (_, csr_macro), enabled in zip(STALL_TYPES, stalls):
+        if csr_macro is None:
+            continue  # DCR-controlled stalls are configured by the host before launch.
         pattern = rf"(csr_write\({csr_macro},\s*)\d(\))"
         src = re.sub(pattern, rf"\g<1>{int(enabled)}\2", src)
 
@@ -316,6 +321,7 @@ def main():
         with preserve_kernel(app):
             for combo in combos:
                 tag = combo_tag(combo)
+                tag_gates = "both" if combo["stalls"][4] else "none"
                 print(f'\nRunning {app}/{tag}, DFV type {args.type}', flush=True)
                 # Updated shared kernels consume host settings without a rebuild.
                 # Keep the source patcher only for legacy kernels/fixtures.
@@ -328,6 +334,7 @@ def main():
                 command = ['./ci/blackbox.sh', '--driver=rtlsim', f'--app={app}', f'--args={TEST_APPS[app]} -d']
                 with open(RUN_LOG, 'w') as stream:
                     env = os.environ.copy()
+                    env["VORTEX_DFV_TAG_GATES"] = tag_gates
                     env['CONFIGS'] = env.get('CONFIGS', '') + ' ' + app_configs(app)
                     if dynamic: env['VORTEX_DFV_CSRS'] = dfv_host.environment(values)
                     result = subprocess.run(command, cwd=BUILD_DIR, env=env, stdout=stream, stderr=subprocess.STDOUT)
@@ -345,6 +352,7 @@ def main():
                 shutil.move(RUN_LOG, path)
                 with open(path + '.csr.json', 'w') as stream:
                     json.dump({'status': status, 'csr_error': error, 'coverage': coverage,
+                               'tag_gates': tag_gates,
                                'host_csrs': {hex(k): v for k, v in values.items()},
                                'observations': [w.as_dict() for w in windows]}, stream, indent=2)
                 row = dict(app=app, stall_combo=tag, instrs=instrs, cycles=cycles, IPC=ipc,

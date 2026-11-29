@@ -1,4 +1,5 @@
 /build*
+/tests/__pycache__/
 /.vscode
 *.cache
 *.code-workspace

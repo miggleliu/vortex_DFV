@@ -2,6 +2,7 @@
 #include <unistd.h>
 #include <string.h>
 #include <vortex.h>
+#include <vx_dfv_tag_launch.h>
 #include <chrono>
 #include <vector>
 #include "common.h"
@@ -159,8 +160,8 @@ int run_kernel_test(const kernel_arg_t& kernel_arg) {
   // start device
   std::cout << "start execution" << std::endl;
   auto t2 = std::chrono::high_resolution_clock::now();
-  RT_CHECK(vx_start(device, krnl_buffer, args_buffer));
-  RT_CHECK(vx_ready_wait(device, VX_MAX_TIMEOUT));
+  RT_CHECK(vx_tag_regression::start(device, krnl_buffer, args_buffer, enable_dfv_test));
+  RT_CHECK(vx_tag_regression::wait(device, VX_MAX_TIMEOUT, enable_dfv_test));
   auto t3 = std::chrono::high_resolution_clock::now();
 
   // download destination buffer

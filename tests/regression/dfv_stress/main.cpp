@@ -3,6 +3,7 @@
 #include <string.h>
 #include <vector>
 #include <vortex.h>
+#include <vx_dfv_tag_launch.h>
 #include "common.h"
 
 #define RT_CHECK(_expr)                                         \
@@ -104,8 +105,8 @@ int run_phase(int phase) {
 
   // Start device
   std::cout << "  Phase " << phase << ": starting..." << std::flush;
-  RT_CHECK(vx_start(device, krnl_buffer, args_buffer));
-  RT_CHECK(vx_ready_wait(device, VX_MAX_TIMEOUT));
+  RT_CHECK(vx_tag_regression::start(device, krnl_buffer, args_buffer, enable_dfv_test));
+  RT_CHECK(vx_tag_regression::wait(device, VX_MAX_TIMEOUT, enable_dfv_test));
 
   // Download and verify
   RT_CHECK(vx_copy_from_dev(h_dst.data(), dst_buffer, 0, buf_size));

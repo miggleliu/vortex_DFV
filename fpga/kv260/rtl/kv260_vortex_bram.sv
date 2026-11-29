@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // First KV260 integration: AXI-Lite control + 384 KiB program/data/stack RAM + standard Vortex console/MPM.
+`include "VX_types.vh"
 module kv260_vortex_bram import VX_gpu_pkg::*; (
     (* X_INTERFACE_INFO = "xilinx.com:signal:clock:1.0 aclk CLK",
        X_INTERFACE_PARAMETER = "ASSOCIATED_BUSIF S_AXI, ASSOCIATED_RESET aresetn" *)
@@ -59,6 +60,9 @@ module kv260_vortex_bram import VX_gpu_pkg::*; (
     logic [63:0] cycles;
     logic [31:0] error_code;
     logic [11:0] dcr_addr;
+    function automatic logic live_tag_command(input logic [11:0] addr);
+        return addr == `VX_DCR_BASE_DFV_TAG_ARM || addr == `VX_DCR_BASE_DFV_TAG_RELEASE;
+    endfunction
     logic dcr_valid;
     logic [31:0] dcr_data;
     wire gpu_reset = !aresetn || !run_enable;
@@ -182,11 +186,11 @@ module kv260_vortex_bram import VX_gpu_pkg::*; (
                                 error_code <= 0;
                             end else if (wdata[0]) s_axi_bresp <= 2'b10;
                         end
-                        16'h0020: if (!active) begin
+                        16'h0020: if (!active || (wstrb[1:0] == 2'b11 && live_tag_command(wdata[11:0]))) begin
                             if (wstrb[0]) dcr_addr[7:0] <= wdata[7:0];
                             if (wstrb[1]) dcr_addr[11:8] <= wdata[11:8];
                         end else s_axi_bresp <= 2'b10;
-                        16'h0024: if (!active && wstrb == 4'hf) begin
+                        16'h0024: if ((!active || live_tag_command(dcr_addr)) && wstrb == 4'hf) begin
                             dcr_data <= wdata; dcr_valid <= 1;
                         end else s_axi_bresp <= 2'b10;
                         default: s_axi_bresp <= 2'b10;

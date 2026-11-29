@@ -148,6 +148,7 @@ module VX_socket import VX_gpu_pkg::*; #(
         .dfv_stall_dcache_fill_rsp     (1'b0),
         .dfv_fill_bank_mask (16'hFFFF),
         .dfv_stall_dcache_core_req (1'b0),
+        .dfv_tag_hold (32'b0),
         .dfv_throttle_threshold (16'd0),
         .dfv_bank_throttle_threshold (16'd0),
         .dfv_collision (icache_collision),
@@ -181,6 +182,16 @@ module VX_socket import VX_gpu_pkg::*; #(
     wire dfv_stall_dcache_fill_rsp_any            = |per_core_dfv_stall_dcache_fill_rsp;
     wire dfv_stall_icache_fill_req_any      = |per_core_dfv_stall_icache_fill_req;
     wire dfv_stall_dcache_fill_req_any      = |per_core_dfv_stall_dcache_fill_req;
+    wire [31:0] dfv_tag_hold;
+    VX_dfv_tag_dcr tag_hold_ctrl (
+        .reset       (reset),
+        .clk         (clk),
+        .write_valid (dcr_bus_if.write_valid),
+        .write_addr  (dcr_bus_if.write_addr),
+        .write_data  (dcr_bus_if.write_data),
+        .hold        (dfv_tag_hold)
+    );
+
     wire dfv_stall_dcache_core_req_any = |per_core_dfv_stall_dcache_core_req;
     wire dfv_enable_any                = |per_core_dfv_enable;
     wire [15:0] dfv_throttle_threshold_val = per_core_dfv_throttle_threshold[0];
@@ -224,6 +235,7 @@ module VX_socket import VX_gpu_pkg::*; #(
         .dfv_stall_dcache_fill_rsp (dfv_stall_dcache_fill_rsp_any),
         .dfv_fill_bank_mask (dfv_fill_bank_mask_val),
         .dfv_stall_dcache_core_req (dfv_stall_dcache_core_req_any),
+        .dfv_tag_hold (dfv_tag_hold),
         .dfv_throttle_threshold (dfv_throttle_threshold_val),
         .dfv_bank_throttle_threshold (dfv_bank_throttle_threshold_val),
         .dfv_collision (dcache_collision),

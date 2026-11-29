@@ -68,7 +68,12 @@ def main():
         assert cb.mem_address(args,c.byref(address))==0 and address.value==0x10000
         assert cb.dcr_write(dev,1,0x80000000)==0
         v=U();assert cb.dcr_read(dev,1,c.byref(v))==0 and v.value==0x80000000
+        assert cb.dcr_write(dev,0x0c,0x00600000)==0
         assert cb.start(dev,kernel,args)==0
+        assert cb.dcr_write(dev,0x07,0x00010001)==0
+        assert cb.dcr_write(dev,0x08,0x00010001)==0
+        assert cb.dcr_write(dev,0x0c,1)!=0
+        assert cb.dcr_write(dev,1,0)!=0
         assert cb.copy_from_dev(out,second,0,5)!=0
         assert cb.ready_wait(dev,100)!=0
         with device_file.open('rb') as f:

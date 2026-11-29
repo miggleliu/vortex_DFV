@@ -142,7 +142,9 @@ public:
     return 0;
   }
   int dcr_write(uint32_t a,uint32_t v) {
-    if(running_ || a<1 || a>5) return -1;
+    const bool live_command = a == VX_DCR_BASE_DFV_TAG_ARM || a == VX_DCR_BASE_DFV_TAG_RELEASE;
+    if (a < VX_DCR_BASE_STATE_BEGIN || a >= VX_DCR_BASE_STATE_END || (running_ && !live_command))
+      return -1;
     wr(0x20,a); wr(0x24,v); dcrs_.write(a,v); return 0;
   }
   int dcr_read(uint32_t a,uint32_t* v) { return dcrs_.read(a,v); }

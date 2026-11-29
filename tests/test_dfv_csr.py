@@ -114,7 +114,7 @@ class RunnerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp);(root/'reg/vecadd').mkdir(parents=True);(root/'build').mkdir()
             kernel=root/'reg/vecadd/kernel.cpp'
-            original='csr_write(VX_CSR_DFV_CTRL, 1);\n'+'\n'.join(f'csr_write({name}, 0);' for _,name in runner.STALL_TYPES)+'\ncsr_write(VX_CSR_DFV_CTRL, 0);\n'
+            original='csr_write(VX_CSR_DFV_CTRL, 1);\n'+'\n'.join(f'csr_write({name}, 0);' for _,name in runner.STALL_TYPES if name is not None)+'\ncsr_write(VX_CSR_DFV_CTRL, 0);\n'
             kernel.write_text(original);modes=[]
             def launch(command,**kwargs):
                 modes.append(kernel.read_text().splitlines()[0])
@@ -129,7 +129,7 @@ class RunnerTests(unittest.TestCase):
             self.assertEqual(kernel.read_text(),original)
             self.assertIn(', 0);',modes[0]);self.assertIn(', 1);',modes[1])
             with (root/'logs'/f'dfv_type{test_type}'/'dfv_perf.csv').open() as stream:rows=list(csv.DictReader(stream))
-            self.assertEqual(len(rows),4 if test_type==3 else 3)
+            self.assertEqual(len(rows),3 if test_type==2 else 4)
             self.assertEqual(rc,0 if valid else 1)
             self.assertTrue(all(row['status']==('PASS' if valid else 'CSR_ERROR') for row in rows))
             if valid:

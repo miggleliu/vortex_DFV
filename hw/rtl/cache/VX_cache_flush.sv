@@ -31,6 +31,9 @@ module VX_cache_flush import VX_gpu_pkg::*; #(
     input  wire flush_begin,
     output wire flush_end,
     output wire flush_init,
+    input  wire dfv_enable,
+    input  wire dfv_hold_last_init,
+    output wire init_fire,
     output wire flush_valid,
     output wire [`CS_LINE_SEL_BITS-1:0] flush_line,
     output wire [`CS_WAY_SEL_WIDTH-1:0] flush_way,
@@ -52,6 +55,15 @@ module VX_cache_flush import VX_gpu_pkg::*; #(
 
     reg [CTR_WIDTH-1:0] counter;
 
+    wire last_init_set = (counter == ((2 ** `CS_LINE_SEL_BITS)-1));
+    // Keep init priority while held. Only an issued clear enters stage 0.
+    VX_dfv_req_gate init_issue_gate (
+        .clk(clk), .reset(reset),
+        .dfv_enable(dfv_enable && last_init_set), .dfv_stall(dfv_hold_last_init),
+        .master_valid(flush_init), .master_ready(),
+        .slave_valid(init_fire), .slave_ready(1'b1)
+    );
+
     always @(*) begin
         state_n = state;
         case (state)
@@ -62,7 +74,7 @@ module VX_cache_flush import VX_gpu_pkg::*; #(
                 end
             end
             STATE_INIT: begin
-                if (counter == ((2 ** `CS_LINE_SEL_BITS)-1)) begin
+                if (last_init_set && init_fire) begin
                     state_n = STATE_IDLE;
                 end
             end
@@ -99,7 +111,7 @@ module VX_cache_flush import VX_gpu_pkg::*; #(
         end else begin
             state <= state_n;
             if (state != STATE_IDLE) begin
-                if ((state == STATE_INIT)
+                if (init_fire
                 || ((state == STATE_FLUSH) && flush_ready)) begin
                     counter <= counter + CTR_WIDTH'(1);
                 end

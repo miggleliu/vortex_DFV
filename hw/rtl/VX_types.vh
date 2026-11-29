@@ -25,7 +25,23 @@
 `define VX_DCR_BASE_STARTUP_ARG0        12'h003
 `define VX_DCR_BASE_STARTUP_ARG1        12'h004
 `define VX_DCR_BASE_MPM_CLASS           12'h005
-`define VX_DCR_BASE_STATE_END           12'h006
+// L1D banks 0..15: bits [15:0] hold core admission, [31:16] hold the last init.
+`define VX_DCR_BASE_DFV_TAG_HOLD        12'h006
+// Command writes affect only mask bits set to one.
+`define VX_DCR_BASE_DFV_TAG_ARM         12'h007
+`define VX_DCR_BASE_DFV_TAG_RELEASE     12'h008
+// RANDOM selects which armed points follow the LFSRs; other points hold directly.
+`define VX_DCR_BASE_DFV_TAG_RANDOM      12'h009
+// [15:0] set threshold, [31:16] release threshold.
+`define VX_DCR_BASE_DFV_TAG_THRESHOLDS  12'h00a
+`define VX_DCR_BASE_DFV_TAG_SET_SEED    12'h00b
+`define VX_DCR_BASE_DFV_TAG_REL_SEED    12'h00c
+// Bit 0 programs the global DFV CSR enable and its warm-reset value.
+`define VX_DCR_BASE_DFV_CTRL            12'h00d
+// Each write replaces this gate's bank mask. Bit N selects bank N.
+`define VX_DCR_BASE_DFV_TAG_CORE_REQ_ARM  12'h00e
+`define VX_DCR_BASE_DFV_TAG_LAST_INIT_ARM 12'h00f
+`define VX_DCR_BASE_STATE_END             12'h010
 
 `define VX_DCR_BASE_STATE(addr)         ((addr) - `VX_DCR_BASE_STATE_BEGIN)
 `define VX_DCR_BASE_STATE_COUNT         (`VX_DCR_BASE_STATE_END-`VX_DCR_BASE_STATE_BEGIN)

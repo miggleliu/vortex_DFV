@@ -19,6 +19,10 @@ class SettingsTests(unittest.TestCase):
         for choices in (runner.COMBOS_TYPE1,runner.COMBOS_TYPE2,runner.COMBOS_TYPE3):
             for combo in choices:
                 values=dfv_host.combo_values(combo,runner)
+                self.assertEqual(len(combo['stalls']), len(runner.STALL_TYPES))
+                self.assertEqual(combo['stalls'][4], combo['label'] == 'cache_tag_raw')
+                if combo['stalls'][4]:
+                    self.assertFalse(any(combo['stalls'][:4]))
                 self.assertEqual(values[0x7c0],int(any(combo['stalls'])))
                 self.assertEqual(len(dfv_host.environment(values).split(',')),15)
         self.assertEqual(dfv_host.overrides(['release_delay=0','0x7c3=0xe000']),
@@ -44,7 +48,7 @@ class SettingsTests(unittest.TestCase):
                     for combo in choices:
                         cases.append({'app':app,'type':kind,'combo':runner.combo_tag(combo),
                                       'host_csrs':{hex(k):v for k,v in dfv_host.combo_values(combo,runner).items()}})
-            self.assertEqual(len(cases),130)
+            self.assertEqual(len(cases),143)
             (work/'bundle.json').write_text(json.dumps({'format_version':2,'cases':cases}))
             env={**os.environ,'PYTHONPATH':str(ROOT/'tests')}
             base=[sys.executable,str(ROOT/'fpga/kv260/run_board.py'),'--bundle',str(work),'--list']
@@ -54,7 +58,7 @@ class SettingsTests(unittest.TestCase):
             self.assertTrue(selected.stdout.startswith('demo/type1/none'))
             self.assertIn("'0x7c9': 0",selected.stdout)
             all_cases=subprocess.run(base,env=env,check=True,capture_output=True,text=True)
-            self.assertEqual(len(all_cases.stdout.splitlines()),130)
+            self.assertEqual(len(all_cases.stdout.splitlines()),143)
 
     def test_dynamic_runner_uses_host_values_without_editing_sources(self):
         import io
@@ -65,9 +69,11 @@ class SettingsTests(unittest.TestCase):
             original='if (vx_dfv_apply_host_config()) return -1;\n'
             kernel.write_text(original)
             seen=[]
+            tag_gates=[]
             def launch(command,**kwargs):
                 self.assertEqual(kernel.read_text(),original)
                 seen.append(kwargs['env']['VORTEX_DFV_CSRS'])
+                tag_gates.append(kwargs['env']['VORTEX_DFV_TAG_GATES'])
                 kwargs['stdout'].write(''.join(report())+'PERF: instrs=20, cycles=100, IPC=0.2\n')
                 return subprocess.CompletedProcess(command,0)
             with patch.multiple(runner,REG_DIR=str(root/'reg'),BUILD_DIR=str(root/'build'),
@@ -76,7 +82,8 @@ class SettingsTests(unittest.TestCase):
                  patch.object(sys,'argv',['runner','--apps','demo','--type','1','--csr','release_delay=0']),\
                  redirect_stdout(io.StringIO()):
                 self.assertEqual(runner.main(),0)
-            self.assertEqual(len(seen),3)
+            self.assertEqual(len(seen),4)
+            self.assertEqual(tag_gates,['none','none','none','both'])
             self.assertTrue(seen[0].startswith('0x7c0=0x0,'))
             self.assertTrue(seen[1].startswith('0x7c0=0x1,'))
             self.assertTrue(all('0x7c9=0x0,' in item for item in seen))

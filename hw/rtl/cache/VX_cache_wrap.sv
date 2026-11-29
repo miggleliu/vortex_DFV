@@ -91,6 +91,7 @@ module VX_cache_wrap import VX_gpu_pkg::*; #(
     input wire              dfv_stall_dcache_fill_rsp,
     input wire [15:0]        dfv_fill_bank_mask,
     input wire              dfv_stall_dcache_core_req,
+    input wire [31:0]       dfv_tag_hold,
     input wire [15:0]       dfv_throttle_threshold,
     input wire [15:0]       dfv_bank_throttle_threshold,
     output dfv_collision_t dfv_collision [NUM_BANKS],
@@ -205,6 +206,7 @@ module VX_cache_wrap import VX_gpu_pkg::*; #(
             .dfv_stall_dcache_fill_rsp (dfv_stall_dcache_fill_rsp),
             .dfv_fill_bank_mask (dfv_fill_bank_mask),
             .dfv_stall_dcache_core_req (dfv_stall_dcache_core_req),
+            .dfv_tag_hold (dfv_tag_hold),
             .dfv_throttle_threshold (dfv_throttle_threshold),
             .dfv_bank_throttle_threshold (dfv_bank_throttle_threshold),
             .dfv_collision (dfv_collision),
@@ -223,6 +225,7 @@ module VX_cache_wrap import VX_gpu_pkg::*; #(
         `UNUSED_VAR (dfv_stall_dcache_fill_rsp)
         `UNUSED_VAR (dfv_fill_bank_mask)
         `UNUSED_VAR (dfv_stall_dcache_core_req)
+        `UNUSED_VAR (dfv_tag_hold)
         `UNUSED_VAR (dfv_throttle_threshold)
         `UNUSED_VAR (dfv_bank_throttle_threshold)
 

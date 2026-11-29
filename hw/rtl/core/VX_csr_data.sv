@@ -101,6 +101,15 @@ import VX_fpu_pkg::*;
     // DFV Control Registers
     //==========================================================================
     reg dfv_ctrl_enable = 1'b0;          // Initialize to 0 for simulation
+    // A broadcast DCR write wins a simultaneous local CSR write. Warm reset
+    // restores the host setting; between resets CSR writes control this core.
+    always @(posedge clk) begin
+        if (base_dcrs.dfv_ctrl_write || reset)
+            dfv_ctrl_enable <= base_dcrs.dfv_ctrl_enable;
+        else if (write_enable && write_addr == 12'h7C0)
+            dfv_ctrl_enable <= write_data[0];
+    end
+
     reg dfv_ctrl_icache_fill_req_stall = 1'b0;    // Initialize to 0 for simulation (1=enable LFSR-based stall)
     reg dfv_ctrl_dcache_fill_req_stall = 1'b0;      // Initialize to 0 for simulation (1=enable LFSR-based dcache req stall)
     reg dfv_ctrl_dcache_core_req_stall = 1'b0; // Enable for dcache core req gate inside cache cluster (CSR 0x7CD)
@@ -205,7 +214,6 @@ import VX_fpu_pkg::*;
     always @(posedge clk) begin
         if (reset) begin
             mscratch <= base_dcrs.startup_arg;
-            dfv_ctrl_enable <= 1'b0;
             dfv_ctrl_icache_fill_req_stall <= 1'b0;
             dfv_ctrl_dcache_fill_req_stall <= 1'b0;
             dfv_ctrl_dcache_core_req_stall <= 1'b0;
@@ -246,7 +254,7 @@ import VX_fpu_pkg::*;
                     mscratch <= write_data;
                 end
                 12'h7C0: begin  // VX_CSR_DFV_CTRL
-                    dfv_ctrl_enable <= write_data[0];
+                    // Updated in the shared DCR/CSR write block above.
                 end
                 12'h7C1: begin  // VX_CSR_DFV_ICACHE_FILL_REQ_STALL (enable LFSR-based stall)
                     dfv_ctrl_icache_fill_req_stall <= write_data[0];

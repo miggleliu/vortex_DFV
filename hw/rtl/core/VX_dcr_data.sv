@@ -28,7 +28,15 @@ module VX_dcr_data import VX_gpu_pkg::*; (
 
     base_dcrs_t dcrs;
 
+    // DFV is off at power-up. The host setting survives a GPU warm reset.
+    initial begin
+        dcrs.dfv_ctrl_enable = 1'b0;
+        dcrs.dfv_ctrl_write = 1'b0;
+    end
+
     always @(posedge clk) begin
+       dcrs.dfv_ctrl_write <= dcr_bus_if.write_valid
+                           && dcr_bus_if.write_addr == `VX_DCR_BASE_DFV_CTRL;
        if (dcr_bus_if.write_valid) begin
             case (dcr_bus_if.write_addr)
             `VX_DCR_BASE_STARTUP_ADDR0 : dcrs.startup_addr[31:0] <= dcr_bus_if.write_data;
@@ -40,6 +48,7 @@ module VX_dcr_data import VX_gpu_pkg::*; (
             `VX_DCR_BASE_STARTUP_ARG1 : dcrs.startup_arg[63:32] <= dcr_bus_if.write_data;
         `endif
             `VX_DCR_BASE_MPM_CLASS : dcrs.mpm_class <= dcr_bus_if.write_data[7:0];
+            `VX_DCR_BASE_DFV_CTRL : dcrs.dfv_ctrl_enable <= dcr_bus_if.write_data[0];
             default:;
             endcase
         end

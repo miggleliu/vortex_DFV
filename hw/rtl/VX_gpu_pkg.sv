@@ -532,6 +532,8 @@ package VX_gpu_pkg;
         logic [`XLEN-1:0]   startup_addr;
         logic [`XLEN-1:0]   startup_arg;
         logic [7:0]         mpm_class;
+        logic               dfv_ctrl_write;
+        logic               dfv_ctrl_enable;
     } base_dcrs_t;
 
     //////////////////////// instruction arguments ////////////////////////////

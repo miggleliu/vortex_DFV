@@ -1,5 +1,3 @@
-`timescale 1ns/1ps
-
 // Observe stage 0 at the edge that consumes its lookup. The clear mask
 // advances with the registered RAM readout and stays with it during stalls.
 module VX_cache_tag_clear_check #(
@@ -37,12 +35,16 @@ module VX_cache_tag_clear_check #(
         if (!reset && !stall && lookup_valid && pending_clear != '0
             && (tag_matches & pending_clear) !== {NUM_WAYS{1'b0}}) begin
             failures <= failures + 1;
-            if (FATAL_ON_FAILURE)
-                $fatal(1, "Tag hit after clear: set=%0d cleared=%b matches=%b",
-                       line_idx, pending_clear, tag_matches);
-            else
-                $display("ASSERTION FAILED: tag hit after clear: set=%0d cleared=%b matches=%b",
-                         line_idx, pending_clear, tag_matches);
+            $display("ASSERTION FAILED: Tag hit after clear: %m set=%0d cleared=%b matches=%b",
+                     line_idx, pending_clear, tag_matches);
+            if (FATAL_ON_FAILURE) begin
+`ifdef __ICARUS__
+                // Icarus 10.3 can return success from $fatal.
+                $finish_and_return(1);
+`else
+                $fatal(1, "Lookup hit a cleared cache way");
+`endif
+            end
         end
     end
 endmodule

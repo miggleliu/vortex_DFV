@@ -73,6 +73,10 @@ module VX_cache_bank import VX_gpu_pkg::*; #(
     output wire perf_mshr_stall,
 `endif
 
+    input wire dfv_enable,
+    input wire dfv_hold_core_req,
+    input wire dfv_hold_last_init,
+
     // Core Request
     input wire                          core_req_valid,
     input wire [`CS_LINE_ADDR_WIDTH-1:0] core_req_addr,
@@ -177,6 +181,7 @@ module VX_cache_bank import VX_gpu_pkg::*; #(
     // ensure we have no pending memory request in the bank
     wire no_pending_req = ~valid_st0 && ~valid_st1 && mreq_queue_empty;
 
+    wire init_fire;
     VX_cache_flush #(
         .BANK_ID    (BANK_ID),
         .CACHE_SIZE (CACHE_SIZE),
@@ -190,6 +195,9 @@ module VX_cache_bank import VX_gpu_pkg::*; #(
         .flush_begin (flush_begin),
         .flush_end   (flush_end),
         .flush_init  (init_valid),
+        .dfv_enable     (dfv_enable),
+        .dfv_hold_last_init (dfv_hold_last_init),
+        .init_fire   (init_fire),
         .flush_valid (flush_valid),
         .flush_line  (flush_sel),
         .flush_way   (flush_way),
@@ -213,8 +221,15 @@ module VX_cache_bank import VX_gpu_pkg::*; #(
     wire flush_grant  = ~init_valid && ~replay_enable && ~fill_enable;
     wire flush_enable = flush_grant && flush_valid;
 
-    wire creq_grant  =  ~init_valid && ~replay_enable && ~fill_enable && ~flush_enable;
-    wire creq_enable = creq_grant && core_req_valid;
+    wire creq_grant  = ~init_valid && ~replay_enable && ~fill_enable && ~flush_enable;
+    wire admitted_valid, admitted_ready;
+    VX_dfv_req_gate core_admission_gate (
+        .clk(clk), .reset(reset),
+        .dfv_enable(dfv_enable), .dfv_stall(dfv_hold_core_req),
+        .master_valid(core_req_valid), .master_ready(core_req_ready),
+        .slave_valid(admitted_valid), .slave_ready(admitted_ready)
+    );
+    wire creq_enable = creq_grant && admitted_valid;
 
     assign replay_ready = replay_grant
                        && ~(!WRITEBACK && replay_rw && mreq_queue_alm_full) // needed for writethrough
@@ -228,12 +243,11 @@ module VX_cache_bank import VX_gpu_pkg::*; #(
                       && ~(WRITEBACK && mreq_queue_alm_full) // needed for writeback
                       && ~pipe_stall;
 
-    assign core_req_ready = creq_grant
+    assign admitted_ready = creq_grant
                          && ~mreq_queue_alm_full // needed for fill requests
                          && ~mshr_alm_full // needed for mshr allocation
                          && ~pipe_stall;
 
-    wire init_fire     = init_valid;
     wire replay_fire   = replay_valid && replay_ready;
     wire mem_rsp_fire  = mem_rsp_valid && mem_rsp_ready;
     wire flush_fire    = flush_valid && flush_ready;
@@ -266,7 +280,7 @@ module VX_cache_bank import VX_gpu_pkg::*; #(
     assign req_idx_sel = replay_valid ? replay_idx : core_req_idx;
     assign tag_sel     = (init_valid | flush_valid) ? (flush_valid ? flush_tag : '0) :
                             (replay_valid ? replay_tag : (mem_rsp_valid ? mem_rsp_tag_s : core_req_tag));
-    assign flags_sel   = core_req_valid ? core_req_flags : '0;
+    assign flags_sel   = admitted_valid ? core_req_flags : '0;
 
     if (WRITE_ENABLE) begin : g_data_sel
         for (genvar i = 0; i < `CS_LINE_WIDTH; ++i) begin : g_i
@@ -386,6 +400,26 @@ module VX_cache_bank import VX_gpu_pkg::*; #(
         .evict_dirty(is_dirty_st0),
         .evict_tag  (evict_tag_st0)
     );
+
+`ifdef SIMULATION
+    VX_cache_tag_clear_check #(
+        .NUM_WAYS  (NUM_WAYS),
+        .SET_WIDTH (`CS_LINE_SEL_BITS),
+        .WRITEBACK (WRITEBACK != 0)
+    ) tag_clear_check (
+        .clk          (clk),
+        .reset        (reset),
+        .stall        (pipe_stall),
+        .init         (do_init_st0),
+        .flush        (do_flush_st0 && ~pipe_stall),
+        .lookup_valid (do_lookup_st0),
+        .line_idx     (line_idx_st0),
+        .line_idx_n   (line_idx_sel),
+        .evict_way    (evict_way_st0),
+        .tag_matches  (tag_matches_st0),
+        `UNUSED_PIN (failures)
+    );
+`endif
 
     wire [`CS_WAY_SEL_WIDTH-1:0] hit_idx_st0;
     VX_onehot_encoder #(
