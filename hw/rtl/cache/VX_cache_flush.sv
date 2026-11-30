@@ -60,7 +60,8 @@ module VX_cache_flush import VX_gpu_pkg::*; #(
     VX_dfv_req_gate init_issue_gate (
         .clk(clk), .reset(reset),
         .dfv_enable(dfv_enable && last_init_set), .dfv_stall(dfv_hold_last_init),
-        .master_valid(flush_init), .master_ready(),
+        .master_valid(flush_init),
+        `UNUSED_PIN (master_ready),
         .slave_valid(init_fire), .slave_ready(1'b1)
     );
 

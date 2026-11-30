@@ -219,6 +219,8 @@ module VX_cache import VX_gpu_pkg::*; #(
     // Upper bits of dfv_fill_bank_mask are unused when NUM_BANKS < 16
     wire _dfv_fill_bank_mask_nc = &dfv_fill_bank_mask;
     `UNUSED_VAR (_dfv_fill_bank_mask_nc)
+    // Only the request and init mask bits for instantiated banks are consumed.
+    `UNUSED_VAR (dfv_tag_hold)
 
     for (genvar i = 0; i < NUM_BANKS; ++i) begin : g_dfv_fill_gate
         VX_dfv_req_gate dfv_fill_gate (

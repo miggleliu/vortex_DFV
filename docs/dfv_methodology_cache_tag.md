@@ -31,14 +31,33 @@ The `none` label describes the selected stall combination. DFV observation can s
 
 **Published work.** Later branch history widened the set LFSR and its threshold, added software-readable observation CSRs, and brought the methodology to the KV260. The first tag-specific commit then isolated the failure in the real `VX_cache_tags` module. Its two-way test fills set 1, way 1, through the fill interface. A lookup immediately following the same-set clear returns `10` where `00` is expected. It covers init, flush, and a stalled lookup, with fresh and different-set lookups as controls. The next commit adapted the test and procedural checker for Icarus Verilog 10.3. [LFSR change](https://github.com/miggleliu/vortex_DFV/commit/40bb4ec1) · [Observation CSRs](https://github.com/miggleliu/vortex_DFV/commit/7252e7fc) · [KV260 enablement](https://github.com/miggleliu/vortex_DFV/commit/d4403c48) · [Tag-store test](https://github.com/miggleliu/vortex_DFV/commit/8137d043) · [Icarus adaptation](https://github.com/miggleliu/vortex_DFV/commit/1eb2dc63)
 
-**Staged local work.** The checkout extends the published tag test to a cache-bank experiment and regression launch path. The following links point into this checkout. These changes were staged locally when this report was written.
+**Implementation as of 2026-11-30.** The local branch and its remote-tracking ref now point to `e26e9c5c`. That commit includes the bank-level experiment, DCR/CSR enable sharing, independent gate programming, runner integration, and tests. [Cache-tag DFV commit](https://github.com/miggleliu/vortex_DFV/commit/e26e9c5c)
 
-| Design decision | Application to the cache-tag experiment |
+### Enable, arm, and release
+
+A kernel can write CSR `0x7C0` only after it starts executing. To reach cache init, the host writes DCR `0x00D` before launch. Bit 0 programs the same per-core `dfv_ctrl_enable` that the CSR reads and writes. Power-up defaults to off. A warm reset restores the last host setting. A decoded DCR write takes priority over a coincident CSR write. Between resets, a CSR write changes that core's live enable. The socket ORs its core enables for the shared D-cache. [DCR decoder](../hw/rtl/core/VX_dcr_data.sv) · [CSR register](../hw/rtl/core/VX_csr_data.sv) · [Socket wiring](../hw/rtl/VX_socket.sv)
+
+| DCR | Host setting and effect |
 |---|---|
-| Program the gates before the event | On `master`, the kernel executes CSR writes. The final cache-init clear can occur before kernel code runs. In the staged version, the 22 regression hosts that support `-d` program device configuration registers (DCRs) before `vx_start`. The socket controller retains the settings across warm reset and restarts its LFSRs from their programmed seeds. The kernel can still run its existing CSR experiment. [Host launch helper](../runtime/include/vx_dfv_tag_launch.h) · [Controller](../hw/rtl/cache/VX_dfv_tag_dcr.sv) |
-| Hold a request where its acceptance can be observed | The original D-cache core-request gate precedes the crossbar. A request that has already crossed it can still be waiting at a bank. The added `core_admission_gate` controls acceptance at that bank. The current host mask selects bank 0. Both placements use the original `VX_dfv_req_gate` primitive. [Upstream gate](../hw/rtl/cache/VX_cache.sv) · [Bank-local gate](../hw/rtl/cache/VX_cache_bank.sv) |
-| Delay the other side of the collision | The second gate holds the final init operation pending. Earlier sets clear normally. The init counter and state machine advance past the last set when `init_fire` issues it. Mask `0x00010001` selects the bank-0 request gate (bit 0) and its final-init gate (bit 16). A shared LFSR release can open both on one clock. [Init controller](../hw/rtl/cache/VX_cache_flush.sv) · [Bank mask wiring](../hw/rtl/cache/VX_cache.sv) |
-| Check the result at the point of use | The checker records which ways were cleared when the tag RAM read and clear addressed the same set. It holds that mask through pipeline stalls. When a lookup advances, a reported hit in a recorded way triggers the simulation diagnostic. Installing the checker in `VX_cache_bank` under `SIMULATION` makes it available independently of the DFV enable flag. [Checker](../hw/rtl/cache/VX_cache_tag_clear_check.sv) · [Bank connection](../hw/rtl/cache/VX_cache_bank.sv) |
+| `0x00E` / `VX_DCR_BASE_DFV_TAG_CORE_REQ_ARM` | Replaces the 16-bit bank mask for the new core-request gate. Bit 0 arms bank 0. Writing zero disarms this gate for every bank. |
+| `0x00F` / `VX_DCR_BASE_DFV_TAG_LAST_INIT_ARM` | Independently replaces the bank mask for the final-init gate, with the same bit numbering. |
+| `0x006`–`0x009` | Combined hold, arm, release, and random-mode masks use bits 0–15 for core requests and 16–31 for final init. The host selects LFSR control of both bank-0 points with random mask `0x00010001`. |
+| `0x00A`–`0x00C` | The launch helper writes packed thresholds `0x80008000`, set seed `0x00110022`, and release seed `0x00600000`. An armed point can then stall according to the seeded sequence. The two points share a release event. |
+
+The original core-request gate is upstream of the bank-selection crossbar. The added gate controls request acceptance inside the target bank and uses the shared cache enable. The init gate uses `dfv_enable && last_init_set`. Earlier sets clear normally, and the final set remains pending until `init_fire`. Both gates use the existing `VX_dfv_req_gate` primitive. [Register map](../hw/rtl/VX_types.vh) · [DCR controller](../hw/rtl/cache/VX_dfv_tag_dcr.sv) · [Upstream gate](../hw/rtl/cache/VX_cache.sv) · [Bank gate](../hw/rtl/cache/VX_cache_bank.sv) · [Init gate](../hw/rtl/cache/VX_cache_flush.sv)
+
+### Which regression run arms the gates
+
+`cache_tag_raw` is the fifth entry in `STALL_TYPES` and the fourth run in the Type 1 sweep. The runner passes `-d` to every run to enable the regression's DFV path. The fifth tuple element independently determines the two pre-launch DCR arm writes. The first four elements select the original CSR stalls. [Runner](../tests/run_dfv_combos.py) · [Host launch helper](../runtime/include/vx_dfv_tag_launch.h)
+
+| Type 1 run, in order | Original CSR stall selection | Core-request arm | Final-init arm |
+|---|---|---:|---:|
+| `none` | All off | 0 | 0 |
+| `icache_fill_req_N_dcache_fill_req` | I-cache and D-cache fill requests | 0 | 0 |
+| `dcache_fill_rsp_N_dcache_core_req` | D-cache fill response and core request | 0 | 0 |
+| `cache_tag_raw` | All four off | 1 | 1 |
+
+Every Type 2 and Type 3 combination writes zero to both arm registers. For a standalone regression, `-d` also defaults to both disarmed. The host recognizes `VORTEX_DFV_TAG_GATES=none|core_req|last_init|both` for explicit selection. For DFV-enabled launches the helper releases previous bank-0 holds, programs both arm values, writes the global enable, then calls `vx_start`. After a successful wait it clears the global enable and releases both points. Thus the pre-launch global enable can be high in the `none` run while both tag gates pass traffic. [Example regression launch](../tests/regression/demo/main.cpp) · [Host helper](../runtime/include/vx_dfv_tag_launch.h)
 
 ### Why the two gates can expose a false hit
 
@@ -46,13 +65,32 @@ The `none` label describes the selected stall combination. DFV observation can s
 2. On release, init retains priority. The bank issues the final init operation into stage 0 while the core request remains pending.
 3. On the next edge, stage 0 writes the clear for set 3 while the bank accepts the request and reads the same set. The read-first tag RAM returns the previous valid bit and tag. The hit logic forwards a fill but has no corresponding clear override. With a matching resident tag, that lookup reports a false hit. [Bank test](../hw/unittest/cache_tag_valid_raw/tb_cache_bank_tag_hold.sv) · [Tag RAM and hit computation](../hw/rtl/cache/VX_cache_tags.sv)
 
-## What the evidence establishes
+## Detection and verification
 
-In the previously run Icarus 10.3 bank test, explicit release and both seeded releases produced `set=3 cleared=1 matches=1`. Release seeds `0x00600000` and `0x01800000` held the final init for four and six clocks respectively in that configuration. Moving the request one clock later yielded `tag_matches=0`. The tag-store logic is the same as on `origin/master`. The gates change transfer timing, and the checker samples the resulting hit. The two test commands are shown below. The bank test also requires `sv2v`. [Test runner](../hw/unittest/cache_tag_valid_raw/run_test.sh)
+Each simulated cache bank instantiates `VX_cache_tag_clear_check` alongside the tag store. It records which ways were cleared when the current clear and incoming read address the same set. It holds that mask across stalls. When the lookup advances, a hit in any recorded way triggers `Tag hit after clear`. The checker runs independently of the DFV enable and of the application's golden signature. Type 1's `HIT` coverage label measures collision-counter activity, so use the checker diagnostic to establish a false tag hit. [Checker](../hw/rtl/cache/VX_cache_tag_clear_check.sv) · [Bank connection](../hw/rtl/cache/VX_cache_bank.sv)
+
+| Check performed | Result |
+|---|---|
+| Host and runner | The 22 runner, CSR-report, and multi-launch tests exercised in the last verification passed. A separate test ran the four Type 1 selections through the actual C++ launch helper with a mock runtime and observed the DCR write pairs in the table above. |
+| Full RTL model generation | Verilator 5.028 generated the C++ model for `rtlsim_shim` with the reported RV32 integer-only configuration, one cluster, one core, four warps, four threads, 4 KiB I-cache and D-cache, four D-cache banks, and one platform memory bank. Both reported RTL lint warnings cleared with `-Wall -Wpedantic` enabled. Linking the Ubuntu driver and executing `demo` remain unverified. |
+| Tag store, Icarus 10.3 | The checker flagged the three expected false hits. Fresh reads and the different-set control missed. |
+| Cache bank, Icarus 10.3 and `sv2v` | CSR readback, DCR/CSR write priority, and warm-reset restoration passed. With both points disarmed and global DFV on, all four sets initialized and the request transferred at the first eligible edge. |
+| Bank timing controls | Explicit release and both seeded releases reported `set=3 cleared=1 matches=1`. Release seeds `0x00600000` and `0x01800000` held the final init for four and six clocks respectively. Delaying the request one clock produced `tag_matches=0`. |
+
+Run the directed checks from the repository root. The bank runner expects a checker failure for the collision cases and a successful simulation for the controls. [Test runner](../hw/unittest/cache_tag_valid_raw/run_test.sh)
 
 ```sh
 bash hw/unittest/cache_tag_valid_raw/run_test.sh
 bash hw/unittest/cache_tag_valid_raw/run_test.sh --bank
 ```
 
-For the thesis, the bank result supports **controlled activation and local detection of a known defect**. The directed test supplies two prerequisites that an ordinary workload must produce for itself: a resident matching tag and a request for that line at the final clear. The staged launch helper controls timing but supplies neither prerequisite. Full-GPU regression activation, an architectural signature mismatch, and reproduction on a KV260 build containing these gates remain unverified here. A full-GPU run that records the checker diagnostic would establish workload-level activation even if the application never produces a final signature.
+On a configured Ubuntu checkout with the demo build target, run the full-GPU Type 1 sweep from the repository root. The script invokes Verilator `rtlsim` with `demo -n16 -d`. Each run has a log and a companion `.csr.json` that records the gate selection. [Sweep and output paths](../tests/run_dfv_combos.py)
+
+```sh
+python3 tests/run_dfv_combos.py --type 1 --apps demo
+grep -n 'Tag hit after clear' logs/dfv_type1/demo/run_*.log
+```
+
+The Ubuntu build reported on 2026-11-30 stopped before launch because Verilator 5.028 treated two warnings as fatal. The init gate intentionally leaves its `master_ready` output open, and cache configurations with fewer than 16 banks consume only part of `dfv_tag_hold`. The RTL now marks these connections with the project's unused-pin and unused-signal macros. The trailing missing-CSR-report message in that run was a consequence of the build failure.
+
+**Scope of the result.** The bank test demonstrates controlled activation and local detection of the defect. It supplies a matching resident tag and a request at the final clear. The host gates control timing in an application run, while the workload determines the address and prior cache contents. Full-GPU activation, an architectural signature mismatch, and an FPGA run of these changes remain unverified. Current work is scoped to RTL simulation and its host tooling. FPGA sources are outside the requested edit scope.
