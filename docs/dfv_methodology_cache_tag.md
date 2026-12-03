@@ -61,9 +61,13 @@ Every Type 2 and Type 3 combination writes zero to both arm registers. For a sta
 
 ### Why the two gates can expose a false hit
 
-1. The bank test installs a line in set 3 through a read miss, memory response, and replay. It then warm-resets the bank and presents another request for the same line.
-2. On release, init retains priority. The bank issues the final init operation into stage 0 while the core request remains pending.
-3. On the next edge, stage 0 writes the clear for set 3 while the bank accepts the request and reads the same set. The read-first tag RAM returns the previous valid bit and tag. The hit logic forwards a fill but has no corresponding clear override. With a matching resident tag, that lookup reports a false hit. [Bank test](../hw/unittest/cache_tag_valid_raw/tb_cache_bank_tag_hold.sv) · [Tag RAM and hit computation](../hw/rtl/cache/VX_cache_tags.sv)
+| Prerequisite for a false hit | How the directed bank test establishes it | Why the `demo` regression may miss it |
+|---|---|---|
+| A way in the final set holds a valid, matching tag immediately before the clear. | Before warm reset, the test reads a fixed address in set 3, supplies the memory response, and waits for the returned word. This installs the line through the normal cache fill path. | The host uploads input buffers directly to simulated RAM. Warming the GPU's L1 D-cache requires a cacheable GPU access that fills the target line and leaves it resident until the clear. [Simulator upload](../runtime/rtlsim/vortex.cpp) |
+| A core request is pending when the final init operation issues. | After warm reset, the test asserts `req_valid` and keeps it asserted while init clears sets 0–2. | The processor first fetches and executes instructions. The gate controller can release the final init operation before the first data request reaches bank 0. [Demo workload](../tests/regression/demo/kernel.cpp) · [Gate controller](../hw/rtl/cache/VX_dfv_tag_dcr.sv) |
+| The bank accepts a lookup for that same set and old tag on the clear edge. | The pending request uses the same cache-line address as the preload. Init has priority on release. One edge later, the test checks that the stage-0 clear and `core_req_fire` coincide at set 3. | A request can arrive late, target another bank or set, or reach the correct set with a different tag. Even a same-set read/clear collision can yield a correct miss. [Bank test](../hw/unittest/cache_tag_valid_raw/tb_cache_bank_tag_hold.sv) · [Tag comparison](../hw/rtl/cache/VX_cache_tags.sv) |
+
+With LFSR control disabled for both points, the armed gates can hold their operations until an explicit release. This makes the release timing controllable. A deterministic full-GPU reproducer also needs to fill a chosen line in the target bank's final set, retain it across warm reset, and arrange a second cacheable access to that same line in time for the clear. The existing bank test implements that sequence at the bank interface. Its one-clock-late control uses the same line and produces a miss.
 
 ## Detection and verification
 

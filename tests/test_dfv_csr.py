@@ -108,6 +108,17 @@ class ParserTests(unittest.TestCase):
             self.assertFalse(first[5]);self.assertEqual(first[2],second[2])
             self.assertEqual(len(csr.parse_observation_windows(path.read_text().splitlines())),9)
 
+    def test_trim_keeps_cache_tag_failure_before_log_tail(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / 'run.log'
+            diagnostic = 'ASSERTION FAILED: Tag hit after clear: bank.tag_clear_check set=3 cleared=1 matches=1\n'
+            fatal = '%Error: Lookup hit a cleared cache way\n'
+            path.write_text(diagnostic + fatal + 'noise\n' * 250)
+            runner.trim_log(str(path))
+            saved = path.read_text()
+            self.assertEqual(saved.count(diagnostic), 1)
+            self.assertEqual(saved.count(fatal), 1)
+
 
 class RunnerTests(unittest.TestCase):
     def fixture(self,test_type=1,valid=True,interrupted=False):

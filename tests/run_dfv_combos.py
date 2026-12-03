@@ -264,7 +264,9 @@ def trim_log(path, test_type=1, keep=0):
         error = str(exc)
         metrics, intervals, thresholds = {}, {}, {}
     raw = lambda line: any(marker in line for marker in (FRAME_MARKER, SAMPLE_MARKER, 'DFV_CSR_ERROR', 'DFV_HOST_CSR'))
-    tail = [line for line in lines[-keep:] if not raw(line)]
+    tag_diagnostics = ('ASSERTION FAILED: Tag hit after clear:', 'Lookup hit a cleared cache way')
+    tail = [line for i, line in enumerate(lines) if not raw(line)
+            and (i >= len(lines) - keep or any(marker in line for marker in tag_diagnostics))]
     tail += [line for line in lines if raw(line)]
     if error:
         tail.append(f'CSR_MEASUREMENT_ERROR: {error}\n')

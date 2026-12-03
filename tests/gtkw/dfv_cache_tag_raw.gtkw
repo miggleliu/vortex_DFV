@@ -1,0 +1,203 @@
+[*] Vortex rtlsim L1 D-cache, cluster 0 / socket 0 / unit 0 / bank 0
+[*] Open with gtkwave build/trace.vcd tests/gtkw/dfv_cache_tag_raw.gtkw
+[timestart] 0
+[size] 1440 900
+[treeopen] TOP.
+[treeopen] TOP.rtlsim_shim.
+[treeopen] TOP.rtlsim_shim.vortex.
+[treeopen] TOP.rtlsim_shim.vortex.g_clusters[0].
+[treeopen] TOP.rtlsim_shim.vortex.g_clusters[0].cluster.
+[treeopen] TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].
+[treeopen] TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.
+[treeopen] TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.
+[treeopen] TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].
+[treeopen] TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.
+[treeopen] TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.
+[treeopen] TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.
+[treeopen] TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].
+[treeopen] TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.
+[treeopen] TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.cache_flush.
+[treeopen] TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.tag_hold_ctrl.
+[treeopen] TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.tag_clear_check.
+@200
+-Clock, reset and collision at the bank
+@28
++{clk} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.clk
+@28
++{reset} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.reset
+@28
++{pipe_stall} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.pipe_stall
+@28
++{do_init_st0} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.do_init_st0
+@28
++{do_flush_st0} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.do_flush_st0
+@28
++{core_req_fire} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.core_req_fire
+@28
++{replay_fire} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.replay_fire
+@28
++{do_lookup_st0} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.do_lookup_st0
+@22
++{line_idx_st0} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.line_idx_st0[1:0]
+@22
++{line_idx_sel} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.line_idx_sel[1:0]
+@200
+-Final init and flush progression
+@22
++{cache_init.state} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.cache_init.state[2:0]
+@28
++{cache_init.flush_req_enable} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.cache_init.flush_req_enable
+@22
++{flush.state} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.cache_flush.state[2:0]
+@22
++{flush.counter} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.cache_flush.counter[1:0]
+@28
++{flush.last_init_set} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.cache_flush.last_init_set
+@28
++{flush_begin} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.flush_begin
+@28
++{flush_end} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.flush_end
+@28
++{init_valid} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.init_valid
+@28
++{init_fire} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.init_fire
+@28
++{flush_valid} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.flush_valid
+@28
++{flush_ready} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.flush_ready
+@28
++{flush_fire} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.flush_fire
+@22
++{flush_sel} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.flush_sel[1:0]
+@200
+-Bank request and arbitration
+@28
++{core_req_valid} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.core_req_valid
+@28
++{core_req_ready} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.core_req_ready
+@22
++{core_req_addr} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.core_req_addr[23:0]
+@28
++{admitted_valid} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.admitted_valid
+@28
++{admitted_ready} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.admitted_ready
+@28
++{creq_grant} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.creq_grant
+@28
++{replay_enable} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.replay_enable
+@28
++{fill_enable} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.fill_enable
+@28
++{flush_enable} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.flush_enable
+@200
+-Final-init gate pins
+@28
++{init_gate.dfv_enable} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.cache_flush.init_issue_gate.dfv_enable
+@28
++{init_gate.dfv_stall} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.cache_flush.init_issue_gate.dfv_stall
+@28
++{init_gate.stall_enable} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.cache_flush.init_issue_gate.stall_enable
+@28
++{init_gate.master_valid} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.cache_flush.init_issue_gate.master_valid
+@28
++{init_gate.master_ready} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.cache_flush.init_issue_gate.master_ready
+@28
++{init_gate.slave_valid} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.cache_flush.init_issue_gate.slave_valid
+@28
++{init_gate.slave_ready} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.cache_flush.init_issue_gate.slave_ready
+@200
+-Core-admission gate pins
+@28
++{req_gate.dfv_enable} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.core_admission_gate.dfv_enable
+@28
++{req_gate.dfv_stall} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.core_admission_gate.dfv_stall
+@28
++{req_gate.stall_enable} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.core_admission_gate.stall_enable
+@28
++{req_gate.master_valid} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.core_admission_gate.master_valid
+@28
++{req_gate.master_ready} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.core_admission_gate.master_ready
+@28
++{req_gate.slave_valid} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.core_admission_gate.slave_valid
+@28
++{req_gate.slave_ready} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.core_admission_gate.slave_ready
+@200
+-DCR programming and LFSR state
+@28
++{dcr_wr_valid} TOP.rtlsim_shim.dcr_wr_valid
+@22
++{dcr_wr_addr} TOP.rtlsim_shim.dcr_wr_addr[11:0]
+@22
++{dcr_wr_data} TOP.rtlsim_shim.dcr_wr_data[31:0]
+@28
++{dfv_enable_any} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dfv_enable_any
+@28
++{dfv_enable} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.dfv_enable
+@28
++{dfv_hold_core_req} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.dfv_hold_core_req
+@28
++{dfv_hold_last_init} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.dfv_hold_last_init
+@22
++{ctrl.armed} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.tag_hold_ctrl.armed[31:0]
+@22
++{ctrl.random_mask} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.tag_hold_ctrl.random_mask[31:0]
+@22
++{ctrl.selected} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.tag_hold_ctrl.selected[31:0]
+@22
++{ctrl.set_seed} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.tag_hold_ctrl.set_seed[31:0]
+@22
++{ctrl.release_seed} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.tag_hold_ctrl.release_seed[31:0]
+@22
++{ctrl.set_threshold} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.tag_hold_ctrl.set_threshold[15:0]
+@22
++{ctrl.release_threshold} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.tag_hold_ctrl.release_threshold[15:0]
+@22
++{ctrl.set_lfsr} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.tag_hold_ctrl.set_lfsr[63:0]
+@22
++{ctrl.release_lfsr} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.tag_hold_ctrl.release_lfsr[31:0]
+@22
++{ctrl.set_events} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.tag_hold_ctrl.set_events[31:0]
+@22
++{ctrl.active} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.tag_hold_ctrl.active[31:0]
+@22
++{ctrl.hold} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.tag_hold_ctrl.hold[31:0]
+@200
+-Tag RAM and checker result
+@22
++{line_tag_st0} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.line_tag_st0[21:0]
+@22
++{evict_way_st0} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.evict_way_st0[1:0]
+@22
++{tag_matches_st0} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.tag_matches_st0[3:0]
+@22
++{tags.read_valid} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.cache_tags.read_valid[3:0]
+@28
++{way0.line_write} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.cache_tags.g_tag_store[0].line_write
+@28
++{way0.line_valid} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.cache_tags.g_tag_store[0].line_valid
+@22
++{way0.line_rdata} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.cache_tags.g_tag_store[0].line_rdata[22:0]
+@28
++{way1.line_write} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.cache_tags.g_tag_store[1].line_write
+@28
++{way1.line_valid} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.cache_tags.g_tag_store[1].line_valid
+@22
++{way1.line_rdata} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.cache_tags.g_tag_store[1].line_rdata[22:0]
+@28
++{way2.line_write} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.cache_tags.g_tag_store[2].line_write
+@28
++{way2.line_valid} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.cache_tags.g_tag_store[2].line_valid
+@22
++{way2.line_rdata} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.cache_tags.g_tag_store[2].line_rdata[22:0]
+@28
++{way3.line_write} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.cache_tags.g_tag_store[3].line_write
+@28
++{way3.line_valid} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.cache_tags.g_tag_store[3].line_valid
+@22
++{way3.line_rdata} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.cache_tags.g_tag_store[3].line_rdata[22:0]
+@28
++{check.lookup_valid} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.tag_clear_check.lookup_valid
+@22
++{check.pending_clear} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.tag_clear_check.pending_clear[3:0]
+@22
++{check.failures} TOP.rtlsim_shim.vortex.g_clusters[0].cluster.g_sockets[0].socket.dcache.g_cache_wrap[0].cache_wrap.g_cache.cache.g_banks[0].bank.tag_clear_check.failures[31:0]
