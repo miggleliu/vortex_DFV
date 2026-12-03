@@ -1,0 +1,23 @@
+PYTHONPATH=tests python3 - <<'PY'
+import os
+import subprocess
+import dfv_host
+import run_dfv_combos as runner
+
+combo = next(c for c in runner.COMBOS_TYPE1 if c["label"] == "cache_tag_raw")
+env = {
+    **os.environ,
+    "CONFIGS": runner.DEFAULT_CONFIGS,
+    "VORTEX_DFV_CSRS": dfv_host.environment(dfv_host.combo_values(combo, runner)),
+    "VORTEX_DFV_TAG_GATES": "both",
+}
+result = subprocess.run(
+    ["bash", "ci/blackbox.sh", "--driver=rtlsim", "--app=demo",
+     "--args=-n16 -d", "--debug=1", "--log=cache_tag_raw_wave.log"],
+    cwd=runner.BUILD_DIR,
+    env=env,
+)
+raise SystemExit(result.returncode)
+PY
+
+gtkwave build/trace.vcd tests/gtkw/dfv_cache_tag_raw.gtkw
