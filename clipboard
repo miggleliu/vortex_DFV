@@ -1,3 +1,27 @@
+Run this from the vortex_DFV repository root:
+
+wave_dir=$(mktemp -d)
+tb_dir="$wave_dir/unittest/cache_tag_valid_raw"
+src_dir=hw/unittest/cache_tag_valid_raw
+
+mkdir -p "$tb_dir"
+ln -s "$PWD/hw/rtl" "$wave_dir/rtl"
+cp "$src_dir/tag_test_control.sv" "$tb_dir/"
+
+sed '/^module tb_cache_bank_tag_hold;/a\
+    initial begin $dumpfile("cache_tag_raw.vcd"); $dumpvars(0, tb_cache_bank_tag_hold); end
+' "$src_dir/tb_cache_bank_tag_hold.sv" > "$tb_dir/tb_cache_bank_tag_hold.sv"
+
+sed '/^    expect_tag_failure$/a\
+    exit 0
+' "$src_dir/run_test.sh" > "$tb_dir/run_test.sh"
+
+(cd "$wave_dir" && bash "$tb_dir/run_test.sh" --bank)
+gtkwave "$wave_dir/cache_tag_raw.vcd"
+
+
+
+
 PYTHONPATH=tests python3 - <<'PY'
 import os
 import subprocess
