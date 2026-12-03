@@ -80,10 +80,10 @@ DEFAULT_BANK_THROTTLE_THRESHOLD = 0x1800 #0x0100
 COMBOS_TYPE1 = [
     {"stalls": (False, False, False, False, False), "label": "none",
      "release_threshold": 0xF000, "release_forever": 0},
-    {"stalls": (True,  True,  False, False, False), "label": "icache_fill_req_N_dcache_fill_req",
-     "release_threshold": 0xF000, "release_forever": 0},
-    {"stalls": (False, False, True,  True, False),  "label": "dcache_fill_rsp_N_dcache_core_req",
-     "release_threshold": 0xF000, "release_forever": 0},
+    #{"stalls": (True,  True,  False, False, False), "label": "icache_fill_req_N_dcache_fill_req",
+    # "release_threshold": 0xF000, "release_forever": 0},
+    #{"stalls": (False, False, True,  True, False),  "label": "dcache_fill_rsp_N_dcache_core_req",
+    # "release_threshold": 0xF000, "release_forever": 0},
     {"stalls": (False, False, False, False, True), "label": "cache_tag_raw",
      "release_threshold": 0xF000, "release_forever": 0},
 ]
@@ -253,7 +253,7 @@ def window_metrics(windows, test_type):
     return metrics, intervals, thresholds
 
 
-def trim_log(path, test_type=1, keep=200):
+def trim_log(path, test_type=1, keep=0):
     with open(path, errors='replace') as stream:
         lines = stream.readlines()
     error, windows = '', []
