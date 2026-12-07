@@ -636,7 +636,7 @@
 
 // Enable Cache Writeback
 `ifndef DCACHE_WRITEBACK
-`define DCACHE_WRITEBACK 0
+`define DCACHE_WRITEBACK 1
 `endif
 
 // Enable Cache Dirty bytes
