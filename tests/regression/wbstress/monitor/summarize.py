@@ -42,13 +42,13 @@ def main(argv):
         if not rows:
             print("   no WBMON lines; was the simulator built with WBMON=1 and did the device close cleanly?")
             continue
-        print("%-34s %9s %7s %7s %6s %8s %8s %7s %9s %9s %6s" %
-              ("bank", "cycles", "wmark", "c1", "c1#", "maxC1run", "c1&c4", "wb/push", "wb", "fillreq", "maxQ"))
+        print("%-34s %9s %7s %8s %7s %8s %6s %8s %8s %7s %9s %9s %6s" %
+              ("bank", "cycles", "wmark", "wm_cyc", "c1", "c1_cyc", "c1#", "maxC1run", "c1&c4", "wb/push", "wb", "fillreq", "maxQ"))
         for r in rows:
             pushes = r["push_fillreq"] + r["push_wb"]
             short = short_name(r["name"])
-            print("%-34s %9d %7s %7s %6d %8d %8d %7s %9d %9d %6d" %
-                  (short, r["cyc"], pct(r["alm_full"], r["cyc"]), pct(r["c1"], r["cyc"]), r["c1_episodes"],
+            print("%-34s %9d %7s %8d %7s %8d %6d %8d %8d %7s %9d %9d %6d" %
+                  (short, r["cyc"], pct(r["alm_full"], r["cyc"]), r["alm_full"], pct(r["c1"], r["cyc"]), r["c1"], r["c1_episodes"],
                    r["max_c1_run"], r["c1_and_c4"], pct(r["push_wb"], pushes), r["push_wb"], r["push_fillreq"], r["max_fifo"]))
         hot = max(rows, key=lambda r: r["c1"])
         print("   hottest bank: %s  c1=%d cycles in %d episodes, longest %d; core requests blocked by watermark %s of its cycles" %

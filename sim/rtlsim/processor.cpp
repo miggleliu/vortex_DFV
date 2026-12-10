@@ -137,7 +137,8 @@ public:
     if (rd_limit_) {
       for (int b = 0; b < PLATFORM_MEMORY_NUM_BANKS; ++b) {
         std::cout << "MEMLIMIT bank=" << b << " limit=" << rd_limit_ << " reads=" << rd_accepted_[b]
-                  << " refused_cycles=" << rd_refused_cycles_[b] << " max_outstanding=" << rd_max_outstanding_[b] << std::endl;
+                  << " refused_cycles=" << rd_refused_cycles_[b] << " max_outstanding=" << rd_max_outstanding_[b]
+                  << " c2_rsp_refused=" << rsp_refused_cycles_[b] << " c2_and_c3=" << c2_and_c3_cycles_[b] << std::endl;
       }
     }
 
@@ -315,6 +316,8 @@ private:
 
     for (int b = 0; b < PLATFORM_MEMORY_NUM_BANKS; ++b) {
       // process memory responses
+      const bool rsp_refused = device_->mem_rsp_valid[b] && !mem_rd_rsp_ready_[b];   // C2: read data offered, GPU not taking it
+      if (rd_limit_ && rsp_refused) ++rsp_refused_cycles_[b];
       if (device_->mem_rsp_valid[b] && mem_rd_rsp_ready_[b]) {
         device_->mem_rsp_valid[b] = 0;
         if (rd_outstanding_[b] != 0) --rd_outstanding_[b];   // the GPU took the read data: free the slot
@@ -344,7 +347,10 @@ private:
         accept = true;
         if (device_->mem_req_valid[b] && !device_->mem_req_rw[b]) {
           accept = rd_outstanding_[b] < rd_limit_;
-          if (!accept) ++rd_refused_cycles_[b];
+          if (!accept) {
+            ++rd_refused_cycles_[b];                                  // C3: at the limit, read offered, refused
+            if (rsp_refused) ++c2_and_c3_cycles_[b];                   // C2 and C3 in the same cycle
+          }
         }
         device_->mem_req_ready[b] = accept;
       }
@@ -465,6 +471,8 @@ private:
   std::array<uint32_t, PLATFORM_MEMORY_NUM_BANKS> rd_max_outstanding_{};
   std::array<uint64_t, PLATFORM_MEMORY_NUM_BANKS> rd_accepted_{};
   std::array<uint64_t, PLATFORM_MEMORY_NUM_BANKS> rd_refused_cycles_{};
+  std::array<uint64_t, PLATFORM_MEMORY_NUM_BANKS> rsp_refused_cycles_{};
+  std::array<uint64_t, PLATFORM_MEMORY_NUM_BANKS> c2_and_c3_cycles_{};
 
   DramSim dram_sim_;
 
