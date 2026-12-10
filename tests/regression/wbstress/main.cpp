@@ -199,6 +199,14 @@ int main(int argc, char *argv[]) {
   const uint32_t out_bytes = num_tasks * sizeof(thread_out_t);
   RT_CHECK(vx_mem_alloc(device, out_bytes, VX_MEM_WRITE, &out_buffer));
   RT_CHECK(vx_mem_address(out_buffer, &kernel_arg.out_addr));
+  {
+    // The workload steers by line index; the cache selects the bank from the absolute address, so a write
+    // region that does not start on a (line_bytes * banks) boundary shifts every "bank b" to bank b+offset.
+    const uint64_t span = (uint64_t)line_bytes * opt_banks;
+    std::cout << "PROFILE: wr_addr=0x" << std::hex << kernel_arg.wr_addr << " rd_addr=0x" << kernel_arg.rd_addr
+              << std::dec << " bank_offset(wr)=" << ((kernel_arg.wr_addr % span) / line_bytes)
+              << " bank_offset(rd)=" << ((kernel_arg.rd_addr % span) / line_bytes) << " (0 = steering exact)" << std::endl;
+  }
 
   std::vector<thread_out_t> zero(num_tasks, thread_out_t{0, 0, 0, 0});
   RT_CHECK(vx_copy_to_dev(rd_buffer, h_rd.data(), 0, region_bytes));

@@ -100,3 +100,21 @@ never lowers it, so it accepts any number of outstanding reads. C3 (the shell's 
 stock rtlsim, and the deadlock cannot form there whatever the workload does (the `+maxrd=64` control completes for the
 same reason). In rtlsim the monitor measures the demand side only. Reproducing the deadlock needs a platform with a
 read-acceptance limit, such as the testbench shell or an AXI shell.
+
+### Waveform of a stock-rtlsim run
+
+rtlsim only writes a VCD when it is built with `DEBUG=1` (this also makes it slower, `-O0`). Use a short run.
+
+```bash
+cd build && ../configure
+make -C runtime/rtlsim DEBUG=1 WBMON=1          # WBMON adds the occupancy/C1/C4 signals to the wave
+make -C tests/regression/wbstress run-rtlsim OPTS="-t 8 -i 50 -r 1"   # writes trace.vcd in the run directory
+python3 <src>/tests/regression/wbstress/monitor/gen_gtkw_rtlsim.py trace.vcd wbstress.gtkw
+gtkwave trace.vcd wbstress.gtkw
+```
+
+The generator finds the L1D bank scopes in the VCD header (`--bank-re`, `--socket` select another cache or
+socket) and fails if a required bank signal is missing. FIFO size (needs `-DTRACING_ALL`) and the WBMON
+signals are optional. Expected picture: FIFO occupancy of the hot bank reaches 13..16 and returns,
+`alm_full` high for long stretches, short C1 pulses that always clear, and `mem_req_ready` stuck at 1 (so C4
+never holds): stock rtlsim cannot freeze.

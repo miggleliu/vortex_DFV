@@ -20,6 +20,13 @@ def parse(path, flt):
         rows.append(kv)
     return rows
 
+def short_name(n):
+    """sockN.dcache.bankM from the full hierarchical path (falls back to the tail of the path)."""
+    s = re.search(r"g_sockets\[(\d+)\]", n); c = re.search(r"\.(icache|dcache)\.", n); b = re.search(r"g_banks\[(\d+)\]", n)
+    if s and c and b:
+        return "sock%s.%s.bank%s" % (s.group(1), c.group(1), b.group(1))
+    return n.replace("TOP.", "").replace(".u_wbstress_mon", "")[-34:]
+
 def pct(a, b):
     return "%5.1f%%" % (100.0 * a / b) if b else "   n/a"
 
@@ -35,17 +42,17 @@ def main(argv):
         if not rows:
             print("   no WBMON lines; was the simulator built with WBMON=1 and did the device close cleanly?")
             continue
-        print("%-34s %9s %7s %7s %6s %8s %8s %7s %6s" %
-              ("bank", "cycles", "wmark", "c1", "c1#", "maxC1run", "c1&c4", "wb/push", "maxQ"))
+        print("%-34s %9s %7s %7s %6s %8s %8s %7s %9s %9s %6s" %
+              ("bank", "cycles", "wmark", "c1", "c1#", "maxC1run", "c1&c4", "wb/push", "wb", "fillreq", "maxQ"))
         for r in rows:
             pushes = r["push_fillreq"] + r["push_wb"]
-            short = r["name"].replace("TOP.", "").replace(".u_wbstress_mon", "")[-34:]
-            print("%-34s %9d %7s %7s %6d %8d %8d %7s %6d" %
+            short = short_name(r["name"])
+            print("%-34s %9d %7s %7s %6d %8d %8d %7s %9d %9d %6d" %
                   (short, r["cyc"], pct(r["alm_full"], r["cyc"]), pct(r["c1"], r["cyc"]), r["c1_episodes"],
-                   r["max_c1_run"], r["c1_and_c4"], pct(r["push_wb"], pushes), r["max_fifo"]))
+                   r["max_c1_run"], r["c1_and_c4"], pct(r["push_wb"], pushes), r["push_wb"], r["push_fillreq"], r["max_fifo"]))
         hot = max(rows, key=lambda r: r["c1"])
         print("   hottest bank: %s  c1=%d cycles in %d episodes, longest %d; core requests blocked by watermark %s of its cycles" %
-              (hot["name"].replace("TOP.", "").replace(".u_wbstress_mon", ""), hot["c1"], hot["c1_episodes"],
+              (short_name(hot["name"]), hot["c1"], hot["c1_episodes"],
                hot["max_c1_run"], pct(hot["core_blk_watermark"], hot["cyc"]).strip()))
     return 0
 

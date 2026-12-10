@@ -19,6 +19,7 @@
 #include <verilated_vcd_c.h>
 #endif
 
+#include <cstdlib>
 #include <iostream>
 #include <fstream>
 #include <iomanip>
@@ -98,6 +99,16 @@ public:
     Verilated::randReset(VERILATOR_RESET_VALUE);
     Verilated::randSeed(50);
 
+    // Optional read-outstanding limit on the native memory bus (off unless VX_MEM_RD_LIMIT=N, N > 0).
+    // Models a memory shell that holds at most N reads in flight per bank and frees a slot only when the GPU
+    // takes the read data. Writes are always accepted. Unset or 0 keeps the unlimited default.
+    if (const char* e = std::getenv("VX_MEM_RD_LIMIT")) {
+      rd_limit_ = (uint32_t)std::strtoul(e, nullptr, 0);
+      if (rd_limit_) {
+        std::cout << "MEMLIMIT: read-outstanding limit = " << rd_limit_ << " per memory bank (VX_MEM_RD_LIMIT)" << std::endl;
+      }
+    }
+
     // turn off assertion before reset
     Verilated::assertOn(false);
 
@@ -122,6 +133,13 @@ public:
 
   ~Impl() {
     this->cout_flush();
+
+    if (rd_limit_) {
+      for (int b = 0; b < PLATFORM_MEMORY_NUM_BANKS; ++b) {
+        std::cout << "MEMLIMIT bank=" << b << " limit=" << rd_limit_ << " reads=" << rd_accepted_[b]
+                  << " refused_cycles=" << rd_refused_cycles_[b] << " max_outstanding=" << rd_max_outstanding_[b] << std::endl;
+      }
+    }
 
   #ifdef VCD_OUTPUT
     tfp_->close();
@@ -222,6 +240,7 @@ private:
     for (auto& reqs : pending_mem_reqs_) {
       reqs.clear();
     }
+    rd_outstanding_.fill(0);
 
     for (int b = 0; b < PLATFORM_MEMORY_NUM_BANKS; ++b) {
       std::queue<mem_req_t*> empty;
@@ -298,6 +317,7 @@ private:
       // process memory responses
       if (device_->mem_rsp_valid[b] && mem_rd_rsp_ready_[b]) {
         device_->mem_rsp_valid[b] = 0;
+        if (rd_outstanding_[b] != 0) --rd_outstanding_[b];   // the GPU took the read data: free the slot
       }
       if (device_->mem_rsp_valid[b] == 0) {
         if (!pending_mem_reqs_[b].empty()) {
@@ -318,7 +338,17 @@ private:
       }
 
       // process memory requests
-      if (device_->mem_req_valid[b] && device_->mem_req_ready[b]) {
+      bool accept = device_->mem_req_ready[b];
+      if (rd_limit_) {
+        // The request visible now is the one the GPU hands over at the next edge, so decide its ready now.
+        accept = true;
+        if (device_->mem_req_valid[b] && !device_->mem_req_rw[b]) {
+          accept = rd_outstanding_[b] < rd_limit_;
+          if (!accept) ++rd_refused_cycles_[b];
+        }
+        device_->mem_req_ready[b] = accept;
+      }
+      if (device_->mem_req_valid[b] && accept) {
       #if PLATFORM_MEMORY_INTERLEAVE == 1
         uint64_t byte_addr = (uint64_t(device_->mem_req_addr[b]) * PLATFORM_MEMORY_NUM_BANKS + b) * PLATFORM_MEMORY_DATA_SIZE;
       #else
@@ -375,6 +405,9 @@ private:
           }
         } else {
           // process memory reads
+          ++rd_outstanding_[b];
+          ++rd_accepted_[b];
+          if (rd_outstanding_[b] > rd_max_outstanding_[b]) rd_max_outstanding_[b] = rd_outstanding_[b];
           auto mem_req = new mem_req_t();
           mem_req->tag   = device_->mem_req_tag[b];
           mem_req->addr  = byte_addr;
@@ -426,6 +459,12 @@ private:
   std::queue<mem_req_t*> dram_queue_[PLATFORM_MEMORY_NUM_BANKS];
 
   std::array<bool, PLATFORM_MEMORY_NUM_BANKS> mem_rd_rsp_ready_;
+
+  uint32_t rd_limit_ = 0;   // 0 = unlimited (default)
+  std::array<uint32_t, PLATFORM_MEMORY_NUM_BANKS> rd_outstanding_{};
+  std::array<uint32_t, PLATFORM_MEMORY_NUM_BANKS> rd_max_outstanding_{};
+  std::array<uint64_t, PLATFORM_MEMORY_NUM_BANKS> rd_accepted_{};
+  std::array<uint64_t, PLATFORM_MEMORY_NUM_BANKS> rd_refused_cycles_{};
 
   DramSim dram_sim_;
 
