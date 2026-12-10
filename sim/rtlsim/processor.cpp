@@ -128,6 +128,9 @@ public:
     delete tfp_;
   #endif
 
+  #ifdef WBMON
+    device_->final(); // run SystemVerilog final blocks (passive cache monitor report)
+  #endif
     delete device_;
   }
 

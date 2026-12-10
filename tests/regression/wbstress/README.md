@@ -68,3 +68,35 @@ DRIVER=rtlsim SEEDS="$(seq 1 50)" ITERS=50000 TIMEOUT=7200 bash <src>/tests/regr
 
 Options for sweeps: `-t` threads, `-i` iterations, `-w` working set KB, `-s` stride (lines), `-m` ops in flight,
 `-b` banks, `-H` hot bank (-1 none), `-q` hot-bank store %, `-p` store %, `-W` writer %, `-r` seed.
+
+## Step 2: measuring how hard the workload presses on the cache
+
+Before spending long runs, measure the workload's demand on the write-back fill path. `monitor/` holds a passive,
+bind-attached monitor (`wbstress_mon.sv`, `wbstress_bind.sv`). It only reads `VX_cache_bank` wires, drives nothing and
+uses no DFV mechanism; it is off by default. Per bank it counts: cycles at the watermark, C1 (fill refused only
+because of the watermark: cycles, episodes, longest run), bank-level C4, C1 and C4 together, fill-request and
+write-back pushes, and core requests blocked by the watermark or by a full MSHR file. Definitions match the
+directed testbench. C2 and C3 are outside the bank and are not observable here.
+
+```bash
+# one-time: refresh the build tree's copy of sim/rtlsim/Makefile, then rebuild the simulator with the monitor
+cd build && ../configure
+make -C runtime/rtlsim WBMON=1      # rebuilds librtlsim.so with -DWBMON and the two monitor files (the runtime builds it)
+# run (the report prints when the device closes), then summarize the D$ banks
+make -C tests/regression/wbstress run-rtlsim OPTS="-t 8 -i 2000 -r 1" 2>&1 | tee run.log
+python3 <src>/tests/regression/wbstress/monitor/summarize.py run.log    # --filter picks other caches
+```
+
+`WBMON=1` also adds `device_->final()` to the rtlsim destructor so that the report prints. Rebuild without
+`WBMON` to return to the stock simulator. Both edits (`sim/rtlsim/Makefile`, `sim/rtlsim/processor.cpp`) are guarded,
+so a default build is unchanged. No RTL under `hw/rtl` is touched.
+
+**Reference numbers** (directed testbench, seed 21, first 60k cycles, bank 0 / bank 1): watermark 95.6% / 76.6% of
+cycles, C1 43.9% / 20.2%, write-backs 42% / 1.5% of pushes, FIFO peak 16. A workload that never gets near these
+figures on its hottest bank is not pressing on the fill path in the way the report describes.
+
+**Platform ceiling.** The stock rtlsim memory model (`sim/rtlsim/processor.cpp`) sets `mem_req_ready` to 1 after reset and
+never lowers it, so it accepts any number of outstanding reads. C3 (the shell's read limit) therefore cannot hold in
+stock rtlsim, and the deadlock cannot form there whatever the workload does (the `+maxrd=64` control completes for the
+same reason). In rtlsim the monitor measures the demand side only. Reproducing the deadlock needs a platform with a
+read-acceptance limit, such as the testbench shell or an AXI shell.

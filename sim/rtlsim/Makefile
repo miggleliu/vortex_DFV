@@ -66,6 +66,14 @@ endif
 
 RTL_PKGS += $(RTL_DIR)/VX_trace_pkg.sv
 
+# Optional passive cache monitor for workload characterization (see tests/regression/wbstress/monitor).
+# Off by default; enable with: make -C sim/rtlsim WBMON=1
+ifdef WBMON
+	RTL_PKGS += $(VORTEX_HOME)/tests/regression/wbstress/monitor/wbstress_mon.sv
+	RTL_PKGS += $(VORTEX_HOME)/tests/regression/wbstress/monitor/wbstress_bind.sv
+	CXXFLAGS += -DWBMON
+endif
+
 SRCS = $(SW_COMMON_DIR)/util.cpp $(SW_COMMON_DIR)/mem.cpp $(SW_COMMON_DIR)/softfloat_ext.cpp $(SW_COMMON_DIR)/rvfloats.cpp $(SW_COMMON_DIR)/dram_sim.cpp
 SRCS += $(DPI_DIR)/util_dpi.cpp $(DPI_DIR)/float_dpi.cpp
 SRCS += $(SRC_DIR)/processor.cpp
