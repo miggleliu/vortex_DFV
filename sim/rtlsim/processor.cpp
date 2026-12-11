@@ -317,7 +317,13 @@ private:
     for (int b = 0; b < PLATFORM_MEMORY_NUM_BANKS; ++b) {
       // process memory responses
       const bool rsp_refused = device_->mem_rsp_valid[b] && !mem_rd_rsp_ready_[b];   // C2: read data offered, GPU not taking it
-      if (rd_limit_ && rsp_refused) ++rsp_refused_cycles_[b];
+      if (rd_limit_ && rsp_refused) {
+        if (rsp_refused_cycles_[b]++ < 8) {   // first few C2 cycles: when, and what the bus looked like
+          std::cout << "MEMLIMIT_C2 bank=" << b << " time=" << timestamp << " outstanding=" << rd_outstanding_[b]
+                    << " ready_now=" << int(device_->mem_rsp_ready[b]) << " req_valid=" << int(device_->mem_req_valid[b])
+                    << " req_rw=" << int(device_->mem_req_rw[b]) << " req_ready=" << int(device_->mem_req_ready[b]) << std::endl;
+        }
+      }
       if (device_->mem_rsp_valid[b] && mem_rd_rsp_ready_[b]) {
         device_->mem_rsp_valid[b] = 0;
         if (rd_outstanding_[b] != 0) --rd_outstanding_[b];   // the GPU took the read data: free the slot
