@@ -9,7 +9,7 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 LIMITS=${LIMITS:-"6 7 8 9 10 11"}; SEEDS=${SEEDS:-"1 2 3 4"}; ITERS=${ITERS:-20}
 BASE=${BASE:-"-t 16 -m 8 -W 100 -p 100 -q 100 -w 2048"}
 mkdir -p sweep_logs
-printf '%-5s %-4s %-6s %9s %5s %8s %5s %8s %9s\n' limit seed pass c1_cyc c1# c1&c4 maxQ c2_rsp c2&c3
+printf '%-5s %-4s %-6s %9s %5s %8s %5s %8s %9s\n' limit seed pass c1_cyc 'c1#' 'c1&c4' maxQ c2_rsp 'c2&c3'
 for L in $LIMITS; do for r in $SEEDS; do
   log=sweep_logs/L${L}_r${r}_i${ITERS}.log
   env VX_MEM_RD_LIMIT=$L make -C tests/regression/wbstress run-rtlsim OPTS="$BASE -i $ITERS -r $r" > "$log" 2>&1
