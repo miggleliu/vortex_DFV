@@ -7,7 +7,7 @@ the FIFO size and the WBMON monitor signals are optional (a warning is printed w
 
 usage: gen_gtkw_rtlsim.py trace.vcd out.gtkw [--banks N] [--bank-re REGEX] [--socket PREFIX]
   --bank-re  regex (group 1 = bank number) matched against the end of each scope path.
-             default: dcache.g_cache.cache.g_banks[N].bank   (L1D banks of VX_socket)
+             default: dcache.[g_cache_wrap[0].cache_wrap.]g_cache.cache.g_banks[N].bank   (L1D banks of VX_socket)
   --socket   only use scopes starting with this prefix (when several sockets/clusters are dumped);
              default: the first one found in the header.
 """
@@ -19,7 +19,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument('vcd')
 ap.add_argument('out')
 ap.add_argument('--banks', type=int, default=4)
-ap.add_argument('--bank-re', default=r'\.dcache\.g_cache\.cache\.g_banks\[(\d+)\]\.bank$')
+ap.add_argument('--bank-re', default=r'\.dcache\.(?:g_cache_wrap\[\d+\]\.cache_wrap\.)?g_cache\.cache\.g_banks\[(\d+)\]\.bank$')
 ap.add_argument('--socket', default=None)
 a = ap.parse_args()
 
