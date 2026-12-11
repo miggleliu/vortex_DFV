@@ -58,7 +58,12 @@ module wbstress_mon #(
             if (c1) begin
                 n_c1    <= n_c1 + 64'd1;
                 run_c1  <= run_c1 + 64'd1;
-                if (!c1_q) n_c1_ep <= n_c1_ep + 64'd1;
+                if (!c1_q) begin
+                    n_c1_ep <= n_c1_ep + 64'd1;
+                    // first few episodes: time to centre a waveform window on (compare with rtlsim's timestamp)
+                    if (n_c1_ep < 64'd6)
+                        $display("WBMON_EVT %m c1_episode=%0d starts time=%0t cyc=%0d fifo=%0d", n_c1_ep + 64'd1, $time, cyc, occ);
+                end
                 if (run_c1 + 64'd1 > max_run_c1) max_run_c1 <= run_c1 + 64'd1;
             end else begin
                 run_c1 <= '0;

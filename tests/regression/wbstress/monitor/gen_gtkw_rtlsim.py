@@ -129,6 +129,20 @@ per_bank('core_req_valid', 'core_req_valid')
 per_bank('core_req_ready', 'core_req_ready')
 per_bank('mshr_alm_full', 'mshr_alm_full')
 
+# Fill path: where the refusal of a bank's fill backs up to. Per memory port: the fill queue (4 entries) in
+# front of the bank crossbar. Needs a build with -DTRACING_ALL for the queue size; valid/ready are optional too.
+cache_scope = b0[:b0.index('.g_banks[')]
+head('Fill path (per memory port): is the fill queue full and is its head blocked? (optional signals)')
+for port in range(2):
+    q = cache_scope + '.g_mem_rsp_queue[%d].mem_rsp_queue' % port
+    sig('port %d fill queue valid_in (data from memory)' % port, q + '.valid_in', optional=True)
+    sig('port %d fill queue ready_in (0 = full -> memory side refused, C2)' % port, q + '.ready_in', optional=True)
+    sig('port %d fill queue valid_out (head offered)' % port, q + '.valid_out', optional=True)
+    sig('port %d fill queue ready_out (0 = head blocked by its bank)' % port, q + '.ready_out', optional=True)
+    sig('port %d fill queue occupancy (of 4)' % port, q + '.g_ebN.fifo_queue.size', 'd', optional=True)
+sig('fill crossbar valid_out', cache_scope + '.mem_rsp_xbar.valid_out', optional=True)
+sig('fill crossbar ready_out', cache_scope + '.mem_rsp_xbar.ready_out', optional=True)
+
 head('WBMON running counters (bank 0; present only in a WBMON=1 build)')
 for n, l in [('cyc', 'cycles'), ('n_full', 'cycles at watermark'), ('n_c1', 'C1 cycles'),
              ('n_push_wb', 'write-back pushes'), ('n_push_rd', 'fill-request pushes'),
