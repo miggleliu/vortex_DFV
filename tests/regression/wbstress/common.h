@@ -4,7 +4,16 @@
 #include <stdint.h>
 
 // wbstress: write-back cache fill-path stress workload.
-// Kernel arguments shared by host and device. Plain software only: no DFV CSRs, no RTL knowledge.
+// Kernel arguments shared by host and device. The workload is plain software; the DFV CSR names below are used
+// only by kernel_dfv.cpp (same names and addresses as tests/regression/demo/common.h).
+
+// DFV CSRs (kernel_dfv.cpp)
+#define VX_CSR_DFV_CTRL                  0x7C0  // DFV global enable (bit 0)
+#define VX_CSR_DFV_SET_THRESHOLD         0x7C3  // arm when lfsr1 slice < threshold (16-bit)
+#define VX_CSR_DFV_DCACHE_FILL_RSP_STALL 0x7C6  // fill-response gate enable (bit 0)
+#define VX_CSR_DFV_RELEASE_THRESHOLD     0x7C7  // release when lfsr2[15:0] >= threshold
+#define VX_CSR_DFV_RELEASE_FOREVER       0x7CA  // 1: once released, stalls stay off
+#define VX_CSR_DFV_FILL_BANK_MASK        0x7CC  // fill gate per-bank enable (bit N = bank N)
 
 #define MAX_MLP    8             // max independent memory ops issued back to back per thread
 #define NO_BANK    0xFFFFFFFFu   // hot_bank value meaning "no bank steering"
