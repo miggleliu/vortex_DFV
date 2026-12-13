@@ -64,7 +64,7 @@ int main() {
 	// The workload below is unchanged. DFV is only switched on here and off again afterwards.
 	if (vx_dfv_apply_host_config()) return -1;
 	const int rc = vx_spawn_threads(1, &arg->num_tasks, nullptr, (vx_kernel_func_cb)kernel_body, arg);
-	csr_write(VX_CSR_DFV_CTRL, 0);
+	csr_write(0x7c0, 0);   // DFV control CSR: all gates transparent
 	return rc;
 #else
 	return vx_spawn_threads(1, &arg->num_tasks, nullptr, (vx_kernel_func_cb)kernel_body, arg);
