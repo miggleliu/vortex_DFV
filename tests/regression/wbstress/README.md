@@ -118,3 +118,13 @@ socket) and fails if a required bank signal is missing. FIFO size (needs `-DTRAC
 signals are optional. Expected picture: FIFO occupancy of the hot bank reaches 13..16 and returns,
 `alm_full` high for long stretches, short C1 pulses that always clear, and `mem_req_ready` stuck at 1 (so C4
 never holds): stock rtlsim cannot freeze.
+
+## Step 3: hold bank 0's fills with the existing DFV fill-response gate
+
+No RTL change. `kernel_dfv.cpp` is the same workload as `kernel.cpp`, with `vx_dfv_apply_host_config()` called before it
+starts and DFV switched off after it ends. The DFV CSRs come from the runtime's `VORTEX_DFV_CSRS` environment variable.
+The gate is `g_dfv_fill_gate[i]` in `hw/rtl/cache/VX_cache.sv`, between the fill crossbar and bank `i`. It is armed when
+`lfsr1[47:32] < set_threshold` (CSR 0x7c3) and released when `lfsr2[15:0] >= release_threshold` (CSR 0x7c7); with
+`release_forever` (0x7ca) left at 0 it re-arms after every release, so it alternates hold and release. Mean hold is
+about 65536 / (65536 - release_threshold) cycles, mean open time about 65536 / set_threshold. Bank mask 0x7cc = 0x1
+gates bank 0 only. See the docs for the commands.

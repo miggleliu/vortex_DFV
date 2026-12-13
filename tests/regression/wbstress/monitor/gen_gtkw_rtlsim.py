@@ -143,6 +143,15 @@ for port in range(2):
 sig('fill crossbar valid_out', cache_scope + '.mem_rsp_xbar.valid_out', optional=True)
 sig('fill crossbar ready_out', cache_scope + '.mem_rsp_xbar.ready_out', optional=True)
 
+head('DFV fill gate, bank 0 (present when the kernel_dfv run enables it; raw = crossbar side, other = bank side)')
+sig('dfv_enable', cache_scope + '.dfv_enable', optional=True)
+sig('dfv_stall_dcache_fill_rsp (LFSR armed)', cache_scope + '.dfv_stall_dcache_fill_rsp', optional=True)
+sig('gate bank0 stall_enable (1 = fill held)', cache_scope + '.g_dfv_fill_gate[0].dfv_fill_gate.stall_enable', optional=True)
+sig('gate bank0 raw valid (fill waiting at the gate)', cache_scope + '.g_dfv_fill_gate[0].dfv_fill_gate.master_valid', optional=True)
+sig('gate bank0 raw ready', cache_scope + '.g_dfv_fill_gate[0].dfv_fill_gate.master_ready', optional=True)
+sig('gate bank0 bank-side valid', cache_scope + '.g_dfv_fill_gate[0].dfv_fill_gate.slave_valid', optional=True)
+sig('gate bank0 bank-side ready', cache_scope + '.g_dfv_fill_gate[0].dfv_fill_gate.slave_ready', optional=True)
+
 head('WBMON running counters (bank 0; present only in a WBMON=1 build)')
 for n, l in [('cyc', 'cycles'), ('n_full', 'cycles at watermark'), ('n_c1', 'C1 cycles'),
              ('n_push_wb', 'write-back pushes'), ('n_push_rd', 'fill-request pushes'),

@@ -1,4 +1,7 @@
 #include <vx_spawn.h>
+#ifdef WBSTRESS_DFV
+#include <vx_dfv_host.h>   // kernel_dfv.cpp only: applies the host-staged DFV CSRs (VORTEX_DFV_CSRS) before the workload
+#endif
 #include "common.h"
 #include "workload.h"
 
@@ -57,5 +60,13 @@ void kernel_body(kernel_arg_t* __UNIFORM__ arg) {
 
 int main() {
 	kernel_arg_t* arg = (kernel_arg_t*)csr_read(VX_CSR_MSCRATCH);
+#ifdef WBSTRESS_DFV
+	// The workload below is unchanged. DFV is only switched on here and off again afterwards.
+	if (vx_dfv_apply_host_config()) return -1;
+	const int rc = vx_spawn_threads(1, &arg->num_tasks, nullptr, (vx_kernel_func_cb)kernel_body, arg);
+	csr_write(VX_CSR_DFV_CTRL, 0);
+	return rc;
+#else
 	return vx_spawn_threads(1, &arg->num_tasks, nullptr, (vx_kernel_func_cb)kernel_body, arg);
+#endif
 }
