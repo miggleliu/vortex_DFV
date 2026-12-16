@@ -71,6 +71,8 @@ RTL_PKGS += $(RTL_DIR)/VX_trace_pkg.sv
 ifdef WBMON
 	RTL_PKGS += $(VORTEX_HOME)/tests/regression/wbstress/monitor/wbstress_mon.sv
 	RTL_PKGS += $(VORTEX_HOME)/tests/regression/wbstress/monitor/wbstress_bind.sv
+	RTL_PKGS += $(VORTEX_HOME)/tests/regression/wbstress/monitor/wbstress_all4_mon.sv
+	RTL_PKGS += $(VORTEX_HOME)/tests/regression/wbstress/monitor/wbstress_all4_bind.sv
 	CXXFLAGS += -DWBMON
 endif
 

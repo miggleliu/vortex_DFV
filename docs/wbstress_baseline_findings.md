@@ -95,12 +95,15 @@ An earlier version of this note said the limit alone capped the fill supply. Tha
 Latency alone is not expected to fill the request FIFO, because the pop rate depends only on `mem_req_ready`.
 The testbench's slow, in-order request path with pauses is the likely gap, which is a hypothesis.
 
-### 5. The stray C2 cycles are ordinary refusals
+### 5. The stray C2 cycles: one-cycle events, probably a momentarily full fill queue
 
 Three runs show a single C2 cycle (limit 8 seed 5, limit 12 seed 5, limit 5 seed 1), always with no C1 at that
-point. For limit 5 seed 1 the diagnostic print gave `time=475802 outstanding=1 ready_now=1 req_valid=0`. One
-read was in flight, so the fill queue could not be full, and ready was back to 1 at the next edge. This is a one-cycle refusal for a normal
-reason, not a backup. The other two hits were not examined individually.
+point. For limit 5 seed 1 the diagnostic print gave `time=475802 outstanding=1 ready_now=1 req_valid=0`.
+`outstanding` counts reads in flight at the memory, not fills already taken into the cache's fill queue, so it says
+nothing about the queue. The memory port's `rsp_ready` is the fill queue's `ready_in`, which is `~full`
+(`VX_elastic_buffer`, `g_ebN`), so a refused read response means the 4-entry queue was full in that cycle. An earlier
+version of this note said one read in flight meant the queue could not be full; that was wrong. These are most
+likely single-cycle full-queue events that cleared at once, not a backup. Not traced.
 
 ## Conclusion
 
