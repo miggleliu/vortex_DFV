@@ -73,7 +73,7 @@ module wbstress_all4_mon (
             if (rd_fire) lat_issue[p_req_tag] = cyc;
             /* verilator lint_on BLKSEQ */
             if (rsp_fire) begin
-                if (lat_issue.exists(p_rsp_tag)) begin
+                if (lat_issue.exists(p_rsp_tag) != 0) begin
                     automatic cnt_t l = cyc - lat_issue[p_rsp_tag];
                     lat_issue.delete(p_rsp_tag);
                     lat_n <= lat_n + 64'd1; lat_sum <= lat_sum + l;
