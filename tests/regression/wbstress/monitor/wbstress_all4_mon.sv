@@ -33,7 +33,10 @@ module wbstress_all4_mon (
     input wire p_rsp_valid,
     input wire p_rsp_ready,
     input wire p_req_valid,
-    input wire p_req_ready
+    input wire p_req_ready,
+    input wire p_req_rw,
+    input wire [63:0] p_req_tag,
+    input wire [63:0] p_rsp_tag
 );
     typedef logic [63:0] cnt_t;
     cnt_t cyc, n_c1, n_c2, n_c3p, n_c3, n_c4, n_held;
@@ -50,6 +53,45 @@ module wbstress_all4_mon (
     wire held = g_raw_valid && !b_fill_valid;
     wire all4 = c1 && c2 && c3 && c4;
     wire c234 = c2 && c3 && c4;
+
+    // Read latency at memory port 0: from the cycle a read is accepted (req_valid & req_ready & ~rw) to the cycle
+    // its response is taken (rsp_valid & rsp_ready), matched by tag. It therefore includes any time the response
+    // sits refused (C2). Writes get no response and are not tracked. Bins: <=16 <=32 <=64 <=128 <=256 <=512 >512.
+    cnt_t lat_issue [logic [63:0]];
+    cnt_t lat_n, lat_sum, lat_min, lat_max, lat_unmatched;
+    cnt_t lat_bin [7];
+    wire  rd_fire  = p_req_valid && p_req_ready && !p_req_rw;
+    wire  rsp_fire = p_rsp_valid && p_rsp_ready;
+
+    always_ff @(posedge clk) begin
+        if (reset) begin
+            lat_issue.delete();
+            lat_n <= 0; lat_sum <= 0; lat_min <= 64'hFFFF_FFFF_FFFF_FFFF; lat_max <= 0; lat_unmatched <= 0;
+            for (int i = 0; i < 7; i++) lat_bin[i] <= 0;
+        end else begin
+            /* verilator lint_off BLKSEQ */
+            if (rd_fire) lat_issue[p_req_tag] = cyc;
+            /* verilator lint_on BLKSEQ */
+            if (rsp_fire) begin
+                if (lat_issue.exists(p_rsp_tag)) begin
+                    automatic cnt_t l = cyc - lat_issue[p_rsp_tag];
+                    lat_issue.delete(p_rsp_tag);
+                    lat_n <= lat_n + 64'd1; lat_sum <= lat_sum + l;
+                    if (l < lat_min) lat_min <= l;
+                    if (l > lat_max) lat_max <= l;
+                    if      (l <= 16)  lat_bin[0] <= lat_bin[0] + 64'd1;
+                    else if (l <= 32)  lat_bin[1] <= lat_bin[1] + 64'd1;
+                    else if (l <= 64)  lat_bin[2] <= lat_bin[2] + 64'd1;
+                    else if (l <= 128) lat_bin[3] <= lat_bin[3] + 64'd1;
+                    else if (l <= 256) lat_bin[4] <= lat_bin[4] + 64'd1;
+                    else if (l <= 512) lat_bin[5] <= lat_bin[5] + 64'd1;
+                    else               lat_bin[6] <= lat_bin[6] + 64'd1;
+                end else begin
+                    lat_unmatched <= lat_unmatched + 64'd1;
+                end
+            end
+        end
+    end
 
     always_ff @(posedge clk) begin
         if (reset) begin
@@ -103,6 +145,9 @@ module wbstress_all4_mon (
             $display("WBMON4 %m cyc=%0d c1=%0d c2=%0d c3p=%0d c3=%0d c4=%0d held=%0d c1c2=%0d c1c3=%0d c1c4=%0d c2c3=%0d c2c3c4=%0d c1c2c3=%0d all4=%0d all4_episodes=%0d max_all4_run=%0d max_c2c3c4_run=%0d",
                      cyc, n_c1, n_c2, n_c3p, n_c3, n_c4, n_held, n_c1c2, n_c1c3, n_c1c4, n_c2c3, n_c2c3c4, n_c1c2c3,
                      n_all4, n_all4_ep, max_all4_run, max_c234_run);
+            $display("WBMONLAT %m reads=%0d unmatched=%0d min=%0d avg=%0d max=%0d le16=%0d le32=%0d le64=%0d le128=%0d le256=%0d le512=%0d gt512=%0d",
+                     lat_n, lat_unmatched, (lat_n == 0) ? 64'd0 : lat_min, (lat_n == 0) ? 64'd0 : lat_sum / lat_n, lat_max,
+                     lat_bin[0], lat_bin[1], lat_bin[2], lat_bin[3], lat_bin[4], lat_bin[5], lat_bin[6]);
         end
     end
 endmodule

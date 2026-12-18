@@ -15,5 +15,8 @@ bind VX_cache wbstress_all4_mon u_wbstress_all4_mon (
     .p_rsp_valid  (mem_bus_if[0].rsp_valid),
     .p_rsp_ready  (mem_bus_if[0].rsp_ready),
     .p_req_valid  (mem_bus_if[0].req_valid),
-    .p_req_ready  (mem_bus_if[0].req_ready)
+    .p_req_ready  (mem_bus_if[0].req_ready),
+    .p_req_rw     (mem_bus_if[0].req_data.rw),
+    .p_req_tag    (64'(mem_bus_if[0].req_data.tag)),
+    .p_rsp_tag    (64'(mem_bus_if[0].rsp_data.tag))
 );

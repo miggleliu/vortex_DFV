@@ -105,17 +105,84 @@ nothing about the queue. The memory port's `rsp_ready` is the fill queue's `read
 version of this note said one read in flight meant the queue could not be full; that was wrong. These are most
 likely single-cycle full-queue events that cleared at once, not a backup. Not traced.
 
+### 6. The existing DFV bank-0 fill gate makes C2 common (no RTL change)
+
+The wbstress kernel can switch on the existing fill-response gate (`g_dfv_fill_gate[0]`, between the fill
+crossbar and bank 0) through the DFV CSRs: `kernel_dfv.vxbin`, with the host staging
+`VORTEX_DFV_CSRS="0x7c0=1,0x7c3=0x0400,0x7c6=1,0x7c7=0xff00,0x7cc=1"` (enable, set threshold, fill-response stall,
+release threshold, bank 0 only; `release_forever` unset so the gate re-arms after each release). The gate holds the
+head fill, so the fill queue behind it fills up.
+
+* With the gate closed, the port-0 fill queue reaches 4 entries (checked in a waveform at time 22156, limit 8):
+  `RVALID & ~RREADY` is the queue being full, since the port's `rsp_ready` is the queue's `ready_in`.
+* At limit 8 the request FIFO stayed at 0 or 1 in that window (`outstanding=3`, request path not stalled): C2 alone.
+* At limit 3 the same window showed C2 with a refused read at the port (C3), but bank 0's request FIFO still
+  stayed at 0 or 1.
+
+Why the FIFO stayed low in these windows: it receives both write-backs (from installing a fill that evicts a
+dirty line) and read requests for new misses. While the gate is closed no fill is installed in bank 0, so no
+write-backs are produced, and in the windows examined too few new bank-0 read misses were being pushed for the FIFO
+to rise (16 threads, at most 16 MSHRs, admission stops at the watermark). This is a property of the workload, not a
+structural limit; `push_fillreq` and `push_wb` in the `WBMON` line give the split per bank. It was not measured here.
+
+### 7. All four conditions on one bank (`wbstress_all4_mon.sv`)
+
+A second passive monitor (bound on `VX_cache`, built with `WBMON=1`) evaluates all four conditions on bank 0 in the
+same cycle. Its C3 is a proxy: the request is refused at the memory port while bank 0's oldest request is waiting.
+It was validated on the directed testbench (all4 = 10115 cycles, longest run 10001, matching its checker).
+`sweep.sh` prints its `c2c3c4`, `all4` and `maxA4` columns.
+
+Single run, limit 1, seed 1, gate on (dcache bank 0, 506255 cycles): C1 914, C2 108204, C3 87015, C4 88388,
+gate closed 337423; C1&C3 861, C1&C4 879, C2&C3&C4 30912 (longest run 2530), **C1&C2 0, all four 0**.
+
+Sweep, gate on, limits 1 to 4, seeds 1 to 8 (32 runs, all PASS):
+
+| limit | C1 cycles (range over seeds) | `maxQ` | C2&C3&C4 cycles | all four |
+|---|---|---|---|---|
+| 1 | 459 to 1224 | 16 | 21k to 38k | 1 cycle in 1 run (seed 5), 0 in the rest |
+| 2 | 8 to 487 | 15 to 16 | 10k to 26k | 0 |
+| 3 | 1 to 154 | 15 to 16 | 9k to 17k | 0 |
+| 4 | 0 to 26 | 13 to 16 | 3k to 9k | 0 |
+
+The single all-four cycle (limit 1, seed 5) was not examined; it may be a coincidence at a gate edge.
+
+### Why the conditions do not overlap here (inferred, not seen in a waveform)
+
+C1 needs the request FIFO at 14 or more. It is filled by write-backs (which come from installing fills) and by
+read requests for new misses; with the gate closed only the second source remains, and the data show it is small
+here. C2 needs the 4-entry fill queue full, which happens while fills are held or refused.
+
+* Hold the fills with the gate: the queue fills (C2), but no fills are installed, so the FIFO stays near empty.
+* Release the gate: fills are installed and the FIFO rises, but installing about 14 of them drains the queue, so C2
+  is gone by the time the FIFO reaches the watermark.
+
+The workload itself does stress the write-back path (every store goes to bank 0, 100% writes): at limit 1 the
+FIFO reaches 16 and C1 fires about 900 times even without the gate. What is missing is a full fill queue at the
+same time. When the FIFO is high because the port is stalled, fills arrive slowly (about the rate the limit
+allows) and the bank accepts them as fast as they come, so the queue does not back up. C1 and C2 together need
+fills to arrive faster than the bank can accept them while the FIFO is at the watermark. The directed testbench
+gets this (FIFO at 13 to 14 in steady state, then a burst of fills behind a refused one); the memory model and
+the gate here do not (inferred, not seen in a waveform). Raising the read limit removes the stall behind C1 and C3. Lowering it
+keeps C1 but leaves fewer reads in flight, so fewer fills pile up behind a refused one. A longer gate hold does
+not help, because the FIFO stays empty during the hold.
+
+Measurement caveat: for the same case the monitor reports C2 = 108204 (port 0) and C2&C3 = 30912, while the
+C++ counters in `processor.cpp` report 78409 and 76422 (summed over both ports). The monitor measures at the
+cache boundary and the C++ counters at the system bus with the ready sampled at the falling edge. The
+difference was not resolved; compare conditions using the monitor's numbers only.
+
 ## Conclusion
 
-* A regular software workload on this platform presses the request FIFO to the watermark and gets C1 and C4
-  together, but only when a low read limit throttles the memory bus (3 or 4 per port here). The stock bus never does.
-* The refusal never backed up to the memory interface in any of the runs (C2 together with C1 or C3 never
-  occurred), so the deadlock was not reproduced.
-* In this memory model, a stall strong enough for C1 lasts too short a time for the fills C2 needs to arrive,
-  and a limit high enough to supply them removes the stall.
+* A regular software workload on this platform presses the request FIFO to the watermark and gets C1, C3 and C4
+  together, but only when a low read limit throttles the memory bus (1 to 4 per port here). The stock bus never does.
+* The existing bank-0 fill gate gives C2 together with C3 and C4 for tens of thousands of cycles at the same
+  limits, but C1 and C2 almost never coincide (all four: 1 cycle in 32 runs, none persistent). The deadlock was
+  not reproduced, and every run passed.
+* The likely reason is structural (section 7): the request FIFO is raised by installing fills, which empties
+  the fill queue, and holding fills keeps the FIFO empty.
 
-This is a negative result for this workload, platform and memory model. It does not show that the overlap is
-impossible on a regular workload.
+This is a negative result for this workload, platform, memory model and gate presets. It does not show that the
+overlap is impossible on a regular workload.
 
 ## Limits and open items
 
@@ -133,12 +200,12 @@ impossible on a regular workload.
 
 ## Possible next steps (none done)
 
-1. **DFV fill-response gate** (approach B in `docs/dfv_fill_refusal_proposals.md`): hold the target bank's
-   fills through the existing gate (`g_dfv_fill_gate`, CSR-driven) with no RTL change, so fills for other banks pile
-   up behind it (C2). C1 must be read on the raw side of the gate. This is a proposal pending the review
-   noted in that document. The CSR path from the wbstress kernel or host was not checked. Earlier, a DFV throttle run on a
-   forced four-bank build ended in a scoreboard timeout that was not root-caused, so a first run on the natural four-bank build is needed.
-2. A write-acceptance throttle in `processor.cpp`, to fill the FIFO without starving reads (would give at most C1, C2 and C4, not C3).
+1. Done in sections 6 and 7: the existing fill gate was used with no RTL change. It gives C2 but not C1&C2.
+   Open: the single all-four cycle (limit 1, seed 5) was not examined in a waveform.
+2. A write-acceptance throttle in `processor.cpp`, so write-backs raise the request FIFO toward the watermark
+   while reads still flow, then combine it with the gate. Simulator change only, off by default. Not written.
+   (Shrinking the FIFO to 4 was considered and dropped: with write-back on its size is `DCACHE_MSHR_SIZE`, so a
+   define would also shrink the MSHRs, and decoupling them would need an RTL change.)
 3. Port upstream's `AXI_BUS` mode and `axi_latency_pipe.h`, or add a latency knob.
 4. A heavier platform (more cores). The all-four-on-one-bank overlap is not measurable with the current monitor.
 
@@ -153,6 +220,15 @@ LIMITS="3 4 5 6 8 10 12" SEEDS="1 2 3 4" ITERS=20 bash ../tests/regression/wbstr
 # a single case with the C2 diagnostic print
 env VX_MEM_RD_LIMIT=5 make -C tests/regression/wbstress run-rtlsim \
     OPTS="-t 16 -m 8 -W 100 -p 100 -q 100 -w 2048 -i 20 -r 1"
+```
+
+```bash
+# gate on (bank 0), with the all-four monitor columns
+make -C tests/regression/wbstress kernel_dfv.vxbin
+LIMITS="1 2 3 4" SEEDS="1 2 3 4 5 6 7 8" ITERS=20 \
+BASE="-k kernel_dfv.vxbin -t 16 -m 8 -W 100 -p 100 -q 100 -w 2048" \
+VORTEX_DFV_CSRS="0x7c0=1,0x7c3=0x0400,0x7c6=1,0x7c7=0xff00,0x7cc=1" \
+bash ../tests/regression/wbstress/monitor/sweep.sh
 ```
 
 Waveform: rebuild with `DEBUG=1 WBMON=1` and `-DTRACING_ALL -DTRACE_START_TIME=<t0>ull -DTRACE_STOP_TIME=<t1>ull`
