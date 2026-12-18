@@ -4,7 +4,8 @@
 #   bash run_test.sh --wave     build, then write waves/fill_refusal.vcd (window around the freeze)
 #                               and regenerate fill_refusal_deadlock.gtkw from it
 #   bash run_test.sh --build    build only (prints the simulator path)
-# Environment: VERILATOR (default: 5.046 under /tool/pandora64/.package; the PATH default is too old),
+# Environment: TB_FILE (default: tb_fill_refusal_deadlock.sv; e.g. tb_no_core_refusal.sv),
+#              VERILATOR (default: 5.046 under /tool/pandora64/.package; the PATH default is too old),
 #              BUILD_DIR (default: ./build), SEEDS (seed sweep list for --sweep).
 set -euo pipefail
 test_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -19,7 +20,7 @@ mkdir -p "$build" "$test_dir/waves"
     -Wno-fatal -Wno-DECLFILENAME -Wno-REDEFMACRO -Wno-GENUNNAMED -Wno-lint -Wno-style \
     --x-initial unique --x-assign unique -DSIMULATION -DSV_DPI -DNDEBUG -DTRACING_ALL \
     -I"$rtl" -I"$dpi" -I"$rtl/libs" -I"$rtl/interfaces" -I"$rtl/mem" -I"$rtl/cache" \
-    "$rtl/VX_gpu_pkg.sv" "$test_dir/tb_fill_refusal_deadlock.sv" "$test_dir/main.cpp" \
+    "$rtl/VX_gpu_pkg.sv" "${TB_FILE:-$test_dir/tb_fill_refusal_deadlock.sv}" "$test_dir/main.cpp" \
     ${EXTRA_VFLAGS:-} --top-module fill_refusal_tb -Mdir "$build" -o fill_refusal_sim > "$build/verilate.log" 2>&1 \
     || { tail -40 "$build/verilate.log"; exit 1; }
 sim="$build/fill_refusal_sim"
