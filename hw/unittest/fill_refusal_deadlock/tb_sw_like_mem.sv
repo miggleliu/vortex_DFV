@@ -410,6 +410,71 @@ module fill_refusal_tb import VX_gpu_pkg::*; #(
         for (int b = NUM_BANKS-1; b >= 0; b--) if (all4_b[b]) ref_bank = b;
     end
 
+    // ------------------------------------------------ pipe_stall trace (bank 0), off by default
+    // +trace_ps=N prints up to N pipe_stall episodes of bank 0:
+    //   PS_START: when the stall begins   PS_END: when it ends (length, what changed)   PS_POST: 8 and 32 cycles later
+    // Fields: fifo = request FIFO size, head = rd/wr/- (rw of the FIFO head), outst = reads outstanding at the shell,
+    //         c2 = R valid & ~ready, fill_v/fill_r = bank 0 mem_rsp_valid/ready, af = alm_full, c1 = bank 0 C1.
+    integer trace_ps, ps_events;
+    reg     ps_prev;
+    longint ps_start_cyc;
+    integer ps_start_fifo, ps_post;
+    initial begin
+        if (!$value$plusargs("trace_ps=%d", trace_ps)) trace_ps = 0;
+    end
+    integer trace_bank;
+    initial begin
+        if (!$value$plusargs("trace_bank=%d", trace_bank)) trace_bank = 0;
+    end
+    wire [4:0] fifo_b [NUM_BANKS];
+    for (genvar b = 0; b < NUM_BANKS; ++b) begin : g_psobs
+        assign fifo_b[b] = 5'(dut.cache.g_cache.cache.g_banks[b].bank.mem_req_queue.size);
+    end
+    wire [4:0] ps_fifo   = fifo_b[trace_bank];
+    wire       ps_head_v = rq_v_b[trace_bank];
+    wire       ps_head_w = rq_rw_b[trace_bank];
+    wire       ps_sel    = ps_b[trace_bank];
+    always @(posedge clk) begin
+        if (reset) begin
+            ps_prev <= 1'b0; ps_events <= 0; ps_post <= 0; ps_start_cyc <= 0; ps_start_fifo <= 0;
+        end else if (trace_ps != 0) begin
+            ps_prev <= ps_sel;
+            if (ps_sel && !ps_prev) begin
+                ps_start_cyc <= cyc; ps_start_fifo <= int'(ps_fifo);
+                if (ps_events < trace_ps)
+                    $display("PS_START cyc=%0d fifo=%0d head=%s outst=%0d c2=%b fill_v=%b af=%b",
+                             cyc, ps_fifo, ps_head_v ? (ps_head_w ? "wr" : "rd") : "-", outstanding_rd, c2, rsp_v_b[trace_bank], af_b[trace_bank]);
+            end
+            if (!ps_sel && ps_prev) begin
+                if (ps_events < trace_ps) begin
+                    $display("PS_END   cyc=%0d len=%0d fifo=%0d (was %0d at start) head=%s outst=%0d c2=%b fill_v=%b fill_r=%b af=%b c1=%b",
+                             cyc, cyc - ps_start_cyc, ps_fifo, ps_start_fifo, ps_head_v ? (ps_head_w ? "wr" : "rd") : "-",
+                             outstanding_rd, c2, rsp_v_b[trace_bank], rsp_r_b[trace_bank], af_b[trace_bank], c1_b[trace_bank]);
+                    ps_post <= 32;
+                end
+                ps_events <= ps_events + 1;
+            end
+            if (ps_post != 0) begin
+                ps_post <= ps_post - 1;
+                if (ps_post == 24 || ps_post == 1)
+                    $display("PS_POST  cyc=%0d fifo=%0d head=%s outst=%0d c2=%b fill_v=%b fill_r=%b af=%b c1=%b",
+                             cyc, ps_fifo, ps_head_v ? (ps_head_w ? "wr" : "rd") : "-", outstanding_rd, c2, rsp_v_b[trace_bank], rsp_r_b[trace_bank], af_b[trace_bank], c1_b[trace_bank]);
+            end
+        end
+    end
+
+    longint ps_cycles_total [NUM_BANKS];
+    always @(posedge clk) begin
+        for (int b = 0; b < NUM_BANKS; b++) begin
+            if (reset) ps_cycles_total[b] <= 0;
+            else if (ps_b[b]) ps_cycles_total[b] <= ps_cycles_total[b] + 1;
+        end
+    end
+    final begin
+        if (trace_ps != 0) $display("PS_TOTAL pipe_stall cycles per bank: b0=%0d b1=%0d b2=%0d b3=%0d (traced bank %0d: %0d episodes)",
+                                    ps_cycles_total[0], ps_cycles_total[1], ps_cycles_total[2], ps_cycles_total[3], trace_bank, ps_events);
+    end
+
     // Configuration banner: parameters read from the elaborated RTL (not from this file)
     initial begin
         $display("CONFIG: banks=%0d ways=%0d line=%0dB cache=%0dB writeback=%0d dirty_bytes=%0d core channels=%0d",
