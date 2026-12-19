@@ -1,6 +1,10 @@
 // Attach wbstress_all4_mon to every VX_cache (bank 0 and memory port 0 of each). Filter on the printed path
 // (".dcache." for the L1 data cache). Needs g_banks[0].bank, per_bank_mem_rsp_*_raw and mem_bus_if[0] in VX_cache.
-bind VX_cache wbstress_all4_mon u_wbstress_all4_mon (
+bind VX_cache wbstress_all4_mon #(
+    .P_NUM_REQS(NUM_REQS), .P_MEM_PORTS(MEM_PORTS), .P_CACHE_SIZE(CACHE_SIZE), .P_LINE_SIZE(LINE_SIZE),
+    .P_NUM_BANKS(NUM_BANKS), .P_NUM_WAYS(NUM_WAYS), .P_WORD_SIZE(WORD_SIZE), .P_CRSQ_SIZE(CRSQ_SIZE),
+    .P_MSHR_SIZE(MSHR_SIZE), .P_MRSQ_SIZE(MRSQ_SIZE), .P_MREQ_SIZE(MREQ_SIZE), .P_WRITEBACK(WRITEBACK)
+) u_wbstress_all4_mon (
     .clk          (clk),
     .reset        (reset),
     .b_fill_valid (g_banks[0].bank.mem_rsp_valid),

@@ -16,7 +16,11 @@
 //          the gate is armed. C1 cannot hold in those cycles because the bank sees no valid.
 //
 // all4 = C1 & C2 & C3 & C4 in the same cycle. A deadlock needs all4 to persist: max_all4_run is the longest run.
-module wbstress_all4_mon (
+module wbstress_all4_mon #(
+    // Parameters of the VX_cache this monitor is bound to (passed by wbstress_all4_bind.sv); printed as WBMONCFG
+    parameter P_NUM_REQS = 0, P_MEM_PORTS = 0, P_CACHE_SIZE = 0, P_LINE_SIZE = 0, P_NUM_BANKS = 0, P_NUM_WAYS = 0,
+    parameter P_WORD_SIZE = 0, P_CRSQ_SIZE = 0, P_MSHR_SIZE = 0, P_MRSQ_SIZE = 0, P_MREQ_SIZE = 0, P_WRITEBACK = 0
+) (
     input wire clk,
     input wire reset,
     // bank 0
@@ -145,6 +149,9 @@ module wbstress_all4_mon (
             $display("WBMON4 %m cyc=%0d c1=%0d c2=%0d c3p=%0d c3=%0d c4=%0d held=%0d c1c2=%0d c1c3=%0d c1c4=%0d c2c3=%0d c2c3c4=%0d c1c2c3=%0d all4=%0d all4_episodes=%0d max_all4_run=%0d max_c2c3c4_run=%0d",
                      cyc, n_c1, n_c2, n_c3p, n_c3, n_c4, n_held, n_c1c2, n_c1c3, n_c1c4, n_c2c3, n_c2c3c4, n_c1c2c3,
                      n_all4, n_all4_ep, max_all4_run, max_c234_run);
+            $display("WBMONCFG %m reqs=%0d mem_ports=%0d cache=%0dB line=%0dB banks=%0d ways=%0d word=%0dB crsq=%0d mshr=%0d mrsq=%0d mreq=%0d writeback=%0d",
+                     P_NUM_REQS, P_MEM_PORTS, P_CACHE_SIZE, P_LINE_SIZE, P_NUM_BANKS, P_NUM_WAYS, P_WORD_SIZE,
+                     P_CRSQ_SIZE, P_MSHR_SIZE, P_MRSQ_SIZE, P_MREQ_SIZE, P_WRITEBACK);
             $display("WBMONLAT %m reads=%0d unmatched=%0d min=%0d avg=%0d max=%0d le16=%0d le32=%0d le64=%0d le128=%0d le256=%0d le512=%0d gt512=%0d",
                      lat_n, lat_unmatched, (lat_n == 0) ? 64'd0 : lat_min, (lat_n == 0) ? 64'd0 : lat_sum / lat_n, lat_max,
                      lat_bin[0], lat_bin[1], lat_bin[2], lat_bin[3], lat_bin[4], lat_bin[5], lat_bin[6]);
