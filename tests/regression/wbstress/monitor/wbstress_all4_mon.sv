@@ -55,14 +55,11 @@ module wbstress_all4_mon #(
     wire c4  = b_req_valid && !b_req_ready && !b_req_empty;
     wire c3  = c4 && p_req_valid && !p_req_ready;
     wire held = g_raw_valid && !b_fill_valid;
-    wire all4 = c1 && c2 && c3 && c4;
+    // With a DFV fill gate armed, C1 is invisible while the gate holds the fill (the bank sees no valid), so a strict
+    // C1 flickers even in a permanent freeze. A cycle with the fill held at the gate therefore counts as C1 here.
+    // Ungated runs have held=0, so all4 is then exactly C1 & C2 & C3 & C4.
+    wire all4 = (c1 || held) && c2 && c3 && c4;
     wire c234 = c2 && c3 && c4;
-    // With a DFV fill gate armed, C1 is invisible while the gate holds the fill (the bank sees no valid), so all4 flickers
-    // even in a permanent freeze. all4h counts a cycle as frozen if C2, C3, C4 hold and the fill is either refused at
-    // the watermark (C1) or held at the gate: it is the persistence measure to use for gated runs.
-    wire all4h = (c1 || held) && c2 && c3 && c4;
-    cnt_t run_all4h, max_all4h_run, n_all4h;
-    bit   persist_h_said;
 
     // Read latency at memory port 0: from the cycle a read is accepted (req_valid & req_ready & ~rw) to the cycle
     // its response is taken (rsp_valid & rsp_ready), matched by tag. It therefore includes any time the response
@@ -120,7 +117,6 @@ module wbstress_all4_mon #(
             n_c1c2 <= 0; n_c1c3 <= 0; n_c1c4 <= 0; n_c2c3 <= 0; n_c2c3c4 <= 0; n_c1c2c3 <= 0;
             n_all4 <= 0; n_all4_ep <= 0; run_all4 <= 0; max_all4_run <= 0; run_c234 <= 0; max_c234_run <= 0;
             all4_q <= 1'b0; persist_said <= 1'b0;
-            run_all4h <= 0; max_all4h_run <= 0; n_all4h <= 0; persist_h_said <= 1'b0;
         end else begin
             cyc <= cyc + 64'd1;
             if (c1)   n_c1   <= n_c1   + 64'd1;
@@ -152,17 +148,6 @@ module wbstress_all4_mon #(
             end else begin
                 run_all4 <= 0;
             end
-            if (all4h) begin
-                n_all4h <= n_all4h + 64'd1;
-                run_all4h <= run_all4h + 64'd1;
-                if (run_all4h + 64'd1 > max_all4h_run) max_all4h_run <= run_all4h + 64'd1;
-                if (run_all4h == 64'd999 && !persist_h_said) begin
-                    persist_h_said <= 1'b1;
-                    $display("WBMON4_PERSISTH %m C2,C3,C4 and (C1 or fill held at the gate) held for 1000 cycles in a row, time=%0t cyc=%0d", $time, cyc);
-                end
-            end else begin
-                run_all4h <= 0;
-            end
             if (c234) begin
                 run_c234 <= run_c234 + 64'd1;
                 if (run_c234 + 64'd1 > max_c234_run) max_c234_run <= run_c234 + 64'd1;
@@ -178,7 +163,6 @@ module wbstress_all4_mon #(
             $display("WBMON4 %m cyc=%0d c1=%0d c2=%0d c3p=%0d c3=%0d c4=%0d held=%0d c1c2=%0d c1c3=%0d c1c4=%0d c2c3=%0d c2c3c4=%0d c1c2c3=%0d all4=%0d all4_episodes=%0d max_all4_run=%0d max_c2c3c4_run=%0d",
                      cyc, n_c1, n_c2, n_c3p, n_c3, n_c4, n_held, n_c1c2, n_c1c3, n_c1c4, n_c2c3, n_c2c3c4, n_c1c2c3,
                      n_all4, n_all4_ep, max_all4_run, max_c234_run);
-            $display("WBMON4H %m all4h_cycles=%0d max_all4h_run=%0d", n_all4h, max_all4h_run);
             $display("WBMONCFG %m reqs=%0d mem_ports=%0d cache=%0dB line=%0dB banks=%0d ways=%0d word=%0dB crsq=%0d mshr=%0d mrsq=%0d mreq=%0d writeback=%0d",
                      P_NUM_REQS, P_MEM_PORTS, P_CACHE_SIZE, P_LINE_SIZE, P_NUM_BANKS, P_NUM_WAYS, P_WORD_SIZE,
                      P_CRSQ_SIZE, P_MSHR_SIZE, P_MRSQ_SIZE, P_MREQ_SIZE, P_WRITEBACK);
