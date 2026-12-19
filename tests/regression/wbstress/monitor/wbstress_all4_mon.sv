@@ -61,35 +61,46 @@ module wbstress_all4_mon #(
     // Read latency at memory port 0: from the cycle a read is accepted (req_valid & req_ready & ~rw) to the cycle
     // its response is taken (rsp_valid & rsp_ready), matched by tag. It therefore includes any time the response
     // sits refused (C2). Writes get no response and are not tracked. Bins: <=16 <=32 <=64 <=128 <=256 <=512 >512.
-    cnt_t lat_issue [logic [63:0]];
+    // Fixed-size table indexed by the low tag bits (no associative array: the earlier associative-array version aborted the WBMON build at startup with
+    // "free(): invalid pointer", cause not isolated). The full tag is stored and compared, so an index
+    // collision is counted as "unmatched" and never gives a wrong latency.
+    localparam LAT_N = 256;
+    cnt_t              lat_cyc   [LAT_N];
+    logic [63:0]       lat_tag   [LAT_N];
+    logic [LAT_N-1:0]  lat_valid;
     cnt_t lat_n, lat_sum, lat_min, lat_max, lat_unmatched;
     cnt_t lat_bin [7];
     wire  rd_fire  = p_req_valid && p_req_ready && !p_req_rw;
     wire  rsp_fire = p_rsp_valid && p_rsp_ready;
+    wire [7:0] lat_wi = p_req_tag[7:0];
+    wire [7:0] lat_ri = p_rsp_tag[7:0];
+    wire       lat_hit = lat_valid[lat_ri] && (lat_tag[lat_ri] == p_rsp_tag);
+    wire cnt_t lat_now = cyc - lat_cyc[lat_ri];
 
     always_ff @(posedge clk) begin
         if (reset) begin
-            lat_issue.delete();
+            lat_valid <= '0;
             lat_n <= 0; lat_sum <= 0; lat_min <= 64'hFFFF_FFFF_FFFF_FFFF; lat_max <= 0; lat_unmatched <= 0;
             for (int i = 0; i < 7; i++) lat_bin[i] <= 0;
         end else begin
-            /* verilator lint_off BLKSEQ */
-            if (rd_fire) lat_issue[p_req_tag] = cyc;
-            /* verilator lint_on BLKSEQ */
+            if (rd_fire) begin
+                lat_valid[lat_wi] <= 1'b1;
+                lat_tag[lat_wi]   <= p_req_tag;
+                lat_cyc[lat_wi]   <= cyc;
+            end
             if (rsp_fire) begin
-                if (lat_issue.exists(p_rsp_tag) != 0) begin
-                    automatic cnt_t l = cyc - lat_issue[p_rsp_tag];
-                    lat_issue.delete(p_rsp_tag);
-                    lat_n <= lat_n + 64'd1; lat_sum <= lat_sum + l;
-                    if (l < lat_min) lat_min <= l;
-                    if (l > lat_max) lat_max <= l;
-                    if      (l <= 16)  lat_bin[0] <= lat_bin[0] + 64'd1;
-                    else if (l <= 32)  lat_bin[1] <= lat_bin[1] + 64'd1;
-                    else if (l <= 64)  lat_bin[2] <= lat_bin[2] + 64'd1;
-                    else if (l <= 128) lat_bin[3] <= lat_bin[3] + 64'd1;
-                    else if (l <= 256) lat_bin[4] <= lat_bin[4] + 64'd1;
-                    else if (l <= 512) lat_bin[5] <= lat_bin[5] + 64'd1;
-                    else               lat_bin[6] <= lat_bin[6] + 64'd1;
+                if (lat_hit && !(rd_fire && lat_wi == lat_ri)) begin
+                    lat_valid[lat_ri] <= 1'b0;
+                    lat_n <= lat_n + 64'd1; lat_sum <= lat_sum + lat_now;
+                    if (lat_now < lat_min) lat_min <= lat_now;
+                    if (lat_now > lat_max) lat_max <= lat_now;
+                    if      (lat_now <= 16)  lat_bin[0] <= lat_bin[0] + 64'd1;
+                    else if (lat_now <= 32)  lat_bin[1] <= lat_bin[1] + 64'd1;
+                    else if (lat_now <= 64)  lat_bin[2] <= lat_bin[2] + 64'd1;
+                    else if (lat_now <= 128) lat_bin[3] <= lat_bin[3] + 64'd1;
+                    else if (lat_now <= 256) lat_bin[4] <= lat_bin[4] + 64'd1;
+                    else if (lat_now <= 512) lat_bin[5] <= lat_bin[5] + 64'd1;
+                    else                     lat_bin[6] <= lat_bin[6] + 64'd1;
                 end else begin
                     lat_unmatched <= lat_unmatched + 64'd1;
                 end
