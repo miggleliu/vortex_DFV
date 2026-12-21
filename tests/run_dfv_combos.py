@@ -391,9 +391,14 @@ def main():
                     if dynamic: env['VORTEX_DFV_CSRS'] = dfv_host.environment(values)
                     result = subprocess.run(command, cwd=BUILD_DIR, env=env, stdout=stream, stderr=subprocess.STDOUT)
                 hung = hang_reason(RUN_LOG)
-                tail, windows, metrics, intervals, thresholds, error, mismatch = trim_log(RUN_LOG, args.type)
                 if app in NO_CSR_REPORT_APPS:
-                    error = ''   # no CSR report from this kernel
+                    # No CSR report from this kernel: keep the whole log (PASSED/FAILED, MEMLIMIT, timeout lines).
+                    with open(RUN_LOG, errors='replace') as stream:
+                        tail = stream.readlines()
+                    windows, metrics, intervals, thresholds, error = [], {}, {}, {}, ''
+                    mismatch = any(line.lower().startswith('error at result') or line.startswith('SIGMISMATCH:') for line in tail)
+                else:
+                    tail, windows, metrics, intervals, thresholds, error, mismatch = trim_log(RUN_LOG, args.type)
                 instrs, cycles, ipc = extract_perf(tail)
                 coverage = ''
                 if app in NO_CSR_REPORT_APPS:
