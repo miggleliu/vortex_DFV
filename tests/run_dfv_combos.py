@@ -391,6 +391,7 @@ def main():
                     if dynamic: env['VORTEX_DFV_CSRS'] = dfv_host.environment(values)
                     result = subprocess.run(command, cwd=BUILD_DIR, env=env, stdout=stream, stderr=subprocess.STDOUT)
                 hung = hang_reason(RUN_LOG)
+                shutil.copyfile(RUN_LOG, RUN_LOG + '.full')   # untrimmed copy, kept only when the run is not a PASS
                 if app in NO_CSR_REPORT_APPS:
                     # No CSR report from this kernel: keep the whole log (PASSED/FAILED, MEMLIMIT, timeout lines).
                     with open(RUN_LOG, errors='replace') as stream:
@@ -413,6 +414,10 @@ def main():
                           else 'CSR_ERROR' if error else 'PASS')
                 path = os.path.join(directory, f'run_{tag}.log')
                 shutil.move(RUN_LOG, path)
+                if status == 'PASS' or app in NO_CSR_REPORT_APPS:
+                    os.remove(RUN_LOG + '.full')
+                else:
+                    shutil.move(RUN_LOG + '.full', path + '.full')
                 with open(path + '.csr.json', 'w') as stream:
                     json.dump({'status': status, 'csr_error': error, 'coverage': coverage,
                                'tag_gates': tag_gates,
