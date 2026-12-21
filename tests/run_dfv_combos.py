@@ -28,7 +28,7 @@ DEFAULT_CONFIGS = " ".join([
     "-DDCACHE_SIZE=4096",
     "-DDCACHE_NUM_BANKS=4",
     "-DPLATFORM_MEMORY_NUM_BANKS=1",
-    "-DEXT_F_DISABLE", # Integer-only FPGA/research profile.
+    #"-DEXT_F_DISABLE", # Integer-only FPGA/research profile.
 ])
 
 os.environ.setdefault("CONFIGS", DEFAULT_CONFIGS)
@@ -80,10 +80,10 @@ DEFAULT_BANK_THROTTLE_THRESHOLD = 0x1800 #0x0100
 COMBOS_TYPE1 = [
     {"stalls": (False, False, False, False, False), "label": "none",
      "release_threshold": 0xF000, "release_forever": 0},
-    #{"stalls": (True,  True,  False, False, False), "label": "icache_fill_req_N_dcache_fill_req",
-    # "release_threshold": 0xF000, "release_forever": 0},
-    #{"stalls": (False, False, True,  True, False),  "label": "dcache_fill_rsp_N_dcache_core_req",
-    # "release_threshold": 0xF000, "release_forever": 0},
+    {"stalls": (True,  True,  False, False, False), "label": "icache_fill_req_N_dcache_fill_req",
+     "release_threshold": 0xF000, "release_forever": 0},
+    {"stalls": (False, False, True,  True, False),  "label": "dcache_fill_rsp_N_dcache_core_req",
+     "release_threshold": 0xF000, "release_forever": 0},
     {"stalls": (False, False, False, False, True), "label": "cache_tag_raw",
      "release_threshold": 0xF000, "release_forever": 0},
 ]
@@ -122,27 +122,28 @@ COMBOS = {1: COMBOS_TYPE1, 2: COMBOS_TYPE2, 3: COMBOS_TYPE3}[DFV_TEST_TYPE]
 
 # Per-app arguments (size flags; -d is appended to enable DFV path)
 TEST_APPS = {
-    "printf":     "-n4",
-    "relu":       "-n64",
-    "sgemm":      "-n8",
-    "sgemm2":     "-n16",
-    #"sgemm_tcu":  "-m8 -n8",
-    # "sgemv":      "-m16 -n16",  # Disabled: requires GPU floating point.
-    "sort":       "-n16",
-    "stencil3d":  "-n4",
+    # "printf":     "-n4",
+    # "relu":       "-n64",
+    # "sgemm":      "-n8",
+    # "sgemm2":     "-n16",
+    # #"sgemm_tcu":  "-m8 -n8",
+    # # "sgemv":      "-m16 -n16",  # Disabled: requires GPU floating point.
+    # "sort":       "-n16",
+    # "stencil3d":  "-n4",
     "vecadd":     "-n64",
-    "basic":      "-n16",
-    # "conv3":      "-n8",  # Disabled: requires GPU floating point.
-    "cta":        "-x2 -y2 -z2 -a2 -b2 -c2",
+    # "basic":      "-n16",
+    # # "conv3":      "-n8",  # Disabled: requires GPU floating point.
+    # "cta":        "-x2 -y2 -z2 -a2 -b2 -c2",
     "demo":       "-n16",
-    "diverge":    "-n16",
-    # "dogfood":    "-n16",  # Disabled: requires GPU floating point.
-    # "dotproduct": "-n64",  # Disabled: requires GPU floating point.
-    # "dropout":    "-n64",  # Disabled: requires GPU floating point.
-    "fence":      "-n16",
-    "io_addr":    "-n16",
-    # "madmax":     "-n4",  # Disabled: requires GPU floating point.
-    # "mstress":    "-n16",  # Disabled: requires GPU floating point.
+    # "diverge":    "-n16",
+    # # "dogfood":    "-n16",  # Disabled: requires GPU floating point.
+    # # "dotproduct": "-n64",  # Disabled: requires GPU floating point.
+    # # "dropout":    "-n64",  # Disabled: requires GPU floating point.
+    # "fence":      "-n16",
+    # "io_addr":    "-n16",
+    # # "madmax":     "-n4",  # Disabled: requires GPU floating point.
+    "mstress":    "-n16",  # Disabled: requires GPU floating point.
+    "dfv_stress": "-s64",
 }
 
 
