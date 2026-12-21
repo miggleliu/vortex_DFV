@@ -141,9 +141,47 @@ Results:
 
 Waveform around cycle 90,000 (one port, seed 1), reviewed by the user: bank 0's request FIFO sits at 14 and does not move; port 0's fill queue sits
 at 4 of 4; no handshakes at the bank fill, request or memory ports; the bank-0 fill valid pulses when the gate is open while its ready stays 0 (C1);
-C4 is set. C3 is expected (it follows from the read limit and C4) but was **not checked** in the waveform.
+C4 is set, and C3 is set (checked in the waveform).
 
 The ungated run on the same build, seed and limit passes (section 5), so the gate is what changes the outcome.
+
+## 6a. Read-limit sweep (one port, bank-0 gate, seeds 1 to 4)
+
+Raw table: `docs/wbstress_limit_sweep_onep_gated.md`. DEAD = scoreboard watchdog fired (500,000 cycles without progress); freeze cycle = watchdog time / 2 - 500,000.
+
+| Limit | DEAD of 4 | Freeze cycles (seeds 1 to 4) |
+|---|---|---|
+| 1 | 4 | 89,626 / 56,156 / 87,711 / 90,661 |
+| 2 | 4 | 73,691 / 50,119 / 73,715 / 44,837 |
+| 3 | 4 | 74,148 / 45,916 / 43,490 / 42,296 |
+| 4 | 4 | 71,304 / 43,218 / 43,393 / 432,019 |
+| 6 | 1 (seed 2) | 284,509 |
+| 8 | 0 | n/a |
+
+Limits 1 to 4 deadlock for every seed (16 of 16), including limit 4, the directed testbench's limit. The threshold lies between 4 and 8.
+Four seeds per limit give no rate. Freezes can come late (432k, 284k), so a short run can miss one. Counters of DEAD rows are empty because the simulator aborts before
+the monitor report prints; `all4` on PASS rows includes fills held at the gate as C1.
+
+## 6b. Combo runner on the one-port platform (`tests/run_dfv_combos.py --platform wbstress --rd-limit 4`)
+
+Question: is the one-port, limit 4 model fragile for other workloads, or does it only lead to this deadlock? Types 1 to 3, apps `vecadd`, `demo`, `mstress`,
+`dfv_stress`, `wbstress`. `wbstress` has no CSR report, so its status is completion only.
+
+| App | Type 1 (4 combos) | Type 2 (4 combos) | Type 3 (4 combos) |
+|---|---|---|---|
+| vecadd, demo, mstress, dfv_stress | all PASS | all PASS | all PASS |
+| wbstress | all PASS | `none`, `icache_fill_req_backpressure` PASS; `dcache_fill_rsp_backpressure`, `dcache_fill_rsp_bank0_deadlock` HANG | `none` PASS; bank0, bank01, bank012 slowdowns HANG |
+
+* The other four apps passed all 48 combos. For them the one-port, limit 4 platform and the gates cost no failure (the bank-0 deadlock setting added 0.1% to 1.7% cycles).
+  They are small (`-n16`, `-n64`, about 1M cycles at IPC 0.11) and probably do not create the sustained single-bank store-miss pressure the deadlock needs,
+  so this shows the model does not break normal programs, not that they are immune.
+* `wbstress` `none` passes (298,794 cycles). The hangs come from the fill-response gate. All three bank masks hang it, as in the directed testbench.
+* All 5 hangs are the scoreboard watchdog (`VX_scoreboard.sv:239`), none a host timeout. Freeze cycle: `dcache_fill_rsp_bank0_deadlock` 71,304 (equal to
+  limit 4 seed 1 in section 6a, so the runner reproduces the sweep); `dcache_fill_rsp_backpressure` 1,604,369; bank0 slowdown 813,647; bank012 1,381,781; bank01 1,976,527
+  (assuming `cycles=500000` in the message). The all-banks and type 3 gates hold the fill for about 5,000 to 6,500 cycles per episode and freeze much later.
+* Not verified: these runs have no monitor, so only the bank-0 case is matched to the C1 to C4 waveform. A 500,000-cycle stall cannot be one gate closure, so
+  they are real freezes, but the cause of the other four is not confirmed. `dfv_stress` shows identical cycle counts for the three type 3 masks (1,676,646) and `demo`
+  for two of them; not examined.
 
 ## 7. How detection benefits from DFV
 
@@ -159,8 +197,8 @@ The ungated run on the same build, seed and limit passes (section 5), so the gat
 5. **It shows what the platform hides.** Same gate on the two-port build: no deadlock. That is a result a plain regression, which runs ungated, would not
    reveal.
 
-Limits of the evidence: one workload, one core, one gate preset; the one-port reproduction is one seed with a waveform plus a second failing seed; the rate
-over seeds and limits has not been measured; why two ports do not deadlock has not been examined. The detection used here is a blunt long watchdog; a
+Limits of the evidence: one workload, one core, one gate preset; four seeds per limit (section 6a); the waveform covers limit 1 seed 1; why two ports do not
+deadlock has not been examined. The detection used here is a blunt long watchdog; a
 dedicated no-progress monitor would give an exact freeze time.
 
 ## 8. Portability to emulation and silicon (theoretical, not tested)
@@ -187,6 +225,5 @@ Nothing below has been run on an FPGA or chip.
 
 ## 9. Reproducing and open items
 
-Full command blocks are at the end of `docs/wbstress_baseline_findings.md` (Reproduce). Open: rate sweep on the one-port gated build (teach `sweep.sh` to treat a
-scoreboard `timeout:` as a deadlock; build with `-DSTALL_TIMEOUT=20000`); check C3 and bank 0's FIFO trajectory in a waveform; examine why two ports do not
-deadlock; re-measure the one-port latency; a state-triggered gate sequencer proposal (no RTL until approved).
+Full command blocks are at the end of `docs/wbstress_baseline_findings.md` (Reproduce). Open: more seeds and limits 5 to 8 on the one-port gated build (`sweep.sh` now reports DEAD; build with `-DSTALL_TIMEOUT=20000` to end a freeze quickly); confirm the combo-run hangs in section 6b with the monitor; trace bank 0's FIFO trajectory in a waveform; examine why two ports do not
+deadlock; re-measure the one-port latency.

@@ -240,7 +240,7 @@ section 8 and was not re-measured.)
   Sweep seeds 1 and 2 at limit 1 fail the same way (seed 2 not examined).
 * **Waveform (window around cycle 90,000):** bank 0's request FIFO reaches 14 and stays at 14; port 0's fill queue stays at
   4 of 4; no handshakes happen; bank 0's fill valid pulses whenever the gate is open while its ready stays 0 (C1); C4 is
-  set. C3 (port `req_valid` with `req_ready` low) was expected and was not checked in the waveform.
+  set. C3 (port `req_valid` with `req_ready` low) was checked in the waveform by the user and is set.
 * The read limit is the platform shell model (`VX_MEM_RD_LIMIT`), not a DFV hook. The gate is the existing in-RTL one.
   No RTL changed.
 * Two-port build, same gate and limits: no deadlock (sections 6 and 7).
@@ -262,7 +262,7 @@ Monitor and run lessons:
   reproduced; every run passed.
 * One-port platform (`-DPLATFORM_MEMORY_NUM_BANKS=1`), read limit 1, bank-0 fill-response gate with the LFSR preset:
   **reproduced.** The core freezes at cycle about 89,600 with bank 0's request FIFO at 14, port 0's fill queue full and
-  no handshakes. Without the gate the same build passes. C1, C2 and C4 are seen; C3 is expected but not yet checked in
+  no handshakes. Without the gate the same build passes. C1, C2, C3 and C4 are all seen in
   the waveform.
 * In the directed testbench the deadlock needs a stall source: 6 of 256 seeds with none, 256 of 256 with the core
   read-data refusal or with the fill-response gate, independent of which banks are gated.
@@ -284,17 +284,16 @@ The result is for this workload, platform, read-limit model and gate preset. Its
   stores on bank 0, but it was not verified (the `-t 4` check was never run).
 * Latency was measured on the two-port build only (section 8); the one-port build's was not.
 * The one-port reproduction is one seed with a waveform (cycle about 89,600) and one more failing seed not examined; limits 2 to 4 and
-  more seeds were not run. C3 was not checked in the waveform.
+  more seeds were not run.
 * Directed-testbench variants with the short latency distribution (section 9) should be repeated with the measured one.
 
 ## Possible next steps (none done)
 
 1. Rate: sweep limits 1 to 4 and more seeds with the gate on the one-port build; classify a scoreboard `timeout:` as a deadlock
    (`sweep.sh` currently reports FAIL) and build with `-DSTALL_TIMEOUT=20000` so each case ends in about 110,000 cycles.
-2. Check C3 and the full condition set in the waveform; trace bank 0's FIFO and the fill-queue head around the freeze start.
+2. Trace bank 0's FIFO and the fill-queue head around the freeze start.
 3. Why two ports do not deadlock: gate the bank on the other port, or a mask covering both ports' banks.
 4. Re-measure latency on the one-port build and repeat the directed variants with the measured distribution.
-5. A state-triggered gate sequencer (proposal first, no RTL until approved) if the plain LFSR gate is too slow or too rare.
 
 ## Reproduce
 
