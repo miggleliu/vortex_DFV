@@ -81,3 +81,10 @@ are in `docs/dfv_fill_refusal_proposals.md` and are awaiting review.
 * The shell and socket are modelled from the report's text, not instantiated.
 * The random runs check progress, not data.
 * `wb_hold` does not exist in this revision; `pipe_stall` is used.
+
+## Status in full-Vortex rtlsim (2026-12-19)
+
+The deadlock was also reproduced in the software run (`tests/regression/wbstress`) on a one-memory-port build, read limit 1,
+with the existing bank-0 D$ fill-response gate: bank 0's request FIFO stuck at 14, port 0's fill queue full, no handshakes, core
+frozen from cycle about 89,600. The default two-port build did not deadlock. Details and caveats (C3 not yet checked in the
+waveform, rate not measured) are in `docs/wbstress_baseline_findings.md`, sections 8 to 10.

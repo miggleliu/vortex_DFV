@@ -1,8 +1,13 @@
 # wbstress baseline: does a regular workload reach the fill-refusal deadlock in rtlsim?
 
 Companion to `docs/fill_refusal_deadlock_bug.md` (mechanism, conditions C1 to C4) and
-`tests/regression/wbstress/README.md` (workload, monitor, commands). No DUT RTL was changed and no DFV
-mechanism was used. The only simulator change is the opt-in read limit in `sim/rtlsim/processor.cpp`.
+`tests/regression/wbstress/README.md` (workload, monitor, commands). No DUT RTL was changed. Sections 1 to 5 use
+no DFV mechanism; sections 6, 7, 9 and 10 use the existing in-RTL D$ fill-response gate (0x7c6, mask 0x7cc) driven by
+its LFSR set/release logic. The only simulator change is the opt-in read limit in `sim/rtlsim/processor.cpp`
+(a platform model, not a DFV hook).
+
+**Status (2026-12-19): the deadlock was reproduced in full-Vortex rtlsim** on a one-memory-port build with read limit 1
+and the bank-0 fill-response gate (section 10). On the default two-port build it was not (sections 1 to 7).
 
 ## Question
 
@@ -90,7 +95,7 @@ An earlier version of this note said the limit alone capped the fill supply. Tha
   accepted. The request path goes through `VX_axi_adapter`, which handles one request at a time.
 * **rtlsim** (`sim/common/dram_sim.cpp`): Ramulator, HBM2 (`HBM2_2Gbps`), FR-FCFS, open-row policy, all-bank
   refresh, `MEM_CLOCK_RATIO` 1. Latency varies with row hits, refresh and queueing. There is no `VX_axi_adapter`
-  on the native bus, no pauses, and the stock bus always accepts. The latency was **not measured**.
+  on the native bus, no pauses, and the stock bus always accepts. The latency was measured later (section 8).
 
 Latency alone is not expected to fill the request FIFO, because the pop rate depends only on `mem_req_ready`.
 The testbench's slow, in-order request path with pauses is the likely gap, which is a hypothesis.
@@ -171,18 +176,100 @@ C++ counters in `processor.cpp` report 78409 and 76422 (summed over both ports).
 cache boundary and the C++ counters at the system bus with the ready sampled at the falling edge. The
 difference was not resolved; compare conditions using the monitor's numbers only.
 
+### 8. The platform and the read latency, as measured (`WBMONCFG`, `WBMONLAT`)
+
+The monitor prints the parameters of the cache it is bound to and a read-latency histogram at memory port 0 (request
+accepted to response taken, matched by tag, so it includes time a response sits refused).
+
+| | Software run (`-DLSU_LINE_SIZE=4`, default memory banks) | Directed testbench |
+|---|---|---|
+| Core channels / word size | 4 / 4 B | 8 / 16 B |
+| Memory ports | 2 | 1 |
+| Banks, ways, line, cache | 4, 4, 64 B, 16 KB | same |
+| MSHR, request FIFO, fill queue, core response queue | 16, 16, 4, 2 | same |
+
+Read latency on the two-port build (port 0, 7667 reads, no read limit): min 9, average 48, max 548 cycles; 0.07% take
+16 or fewer, 27% 17 to 32, 57% 33 to 64, 14% 65 to 128, 1.9% 129 to 256, 8 reads more than 256. The directed testbench
+draws 20 to 120 cycles uniformly (average about 70) and adds pauses of up to 400 cycles.
+
+A first latency measurement (average 26, maximum 114) was taken on a default build with one bank and one request
+channel that also did not finish its run; it does not describe this platform and is not used. Two testbench variants
+below used that distribution (labelled), so their latency model is too short by about a factor of two.
+
+### 9. Directed-testbench experiments: which stall source matters (`hw/unittest/fill_refusal_deadlock`)
+
+All runs: 600,000 traffic cycles, seeds 1 to 256 unless stated, read limit 4. A deadlock verdict needs 5000 idle
+cycles, then 5000 more with the testbench's own stalls released, all four conditions still holding on one bank, and
+no handshake at all; `tb_errors=0` in every run. Controls (`+maxrd=64`, `+loads_only=1`) complete on every variant that was checked.
+
+| Variant | Memory | Stall source | Deadlocks / 256 |
+|---|---|---|---|
+| `tb_fill_refusal_deadlock.sv` (original) | uniform 20 to 120, pauses | core read-data refusal | 4 (seeds 21, 133, 141, 201) |
+| `tb_no_core_refusal.sv` | as original | none | sweep not completed (3 seen) |
+| `tb_sw_like_mem.sv` | short distribution (avg 26, see section 8), no pauses | core read-data refusal | 256 |
+| `tb_sw_like_mem_nocr.sv` | same | none | 6 |
+| `tb_sw_like_mem_gate.sv` | same | D$ fill-response gate, all banks, LFSR preset (about 64 open, 256 closed) | 256 |
+
+With the gate variant and `+gate_mask` 1 (bank 0 only), 14 (banks 1 to 3) and 15 (all), 64 of 64 seeds deadlock for each
+mask. A 256-seed gate run also passed the longer persistence check (`+noprog=20000 +persist=200000`) on the seeds tried.
+
+* The testbench's own stalls are what produce the deadlock: with none, 6 of 256 seeds. The core read-data refusal
+  and the existing fill-response gate are interchangeable here (256 of 256 each).
+* Which bank is gated does not matter in this testbench: gating bank 0 alone is enough. Fills held at the gate for
+  any bank block the shared fill queue, so the fills behind them back up to the AXI port.
+* `pipe_stall` trace (`+trace_ps=N +trace_bank=B`): bank 0 never stalls its pipeline in these runs (its stores
+  produce no core read data to refuse); banks 1 to 3 do (seed 1: 2873, 618 and 1030 cycles). In seed 1 the freeze begins within
+  about 40 cycles after the last stall on banks 1 and 3 ends (cycles 9199 to 9215, freeze detected at 14237). The
+  mechanism consistent with this: a stall (or the gate) lets the fill path back up while bank 0's FIFO sits near the
+  watermark; when it ends, the next bank-0 fill meets the watermark (C1) and the cycle closes. Bank 0's FIFO trajectory around the
+  start of the freeze was not traced, so this is a hypothesis.
+* A stalled pipeline does not accept new requests: `mreq_queue_push` is gated by `~pipe_stall`
+  (`VX_cache_bank.sv`), while the pop (`mem_req_valid && mem_req_ready`) is not.
+
+### 10. The deadlock in full-Vortex rtlsim (one memory port)
+
+Build: `CFG="-DLSU_LINE_SIZE=4 -DVERILATOR_RESET_VALUE=0 -DPLATFORM_MEMORY_NUM_BANKS=1"`. `WBMONCFG` then reads
+`reqs=4 mem_ports=1 banks=4`. (`PLATFORM_MEMORY_NUM_BANKS` also sets Ramulator's channel count, so the latency differs from
+section 8 and was not re-measured.)
+
+* **Ungated, limit 1:** passes. In 436,022 cycles: C1 24,730 cycles, C3 223,108, C4 229,887, C1&C3 23,322, C1&C4 23,980,
+  C2 = 0, all four = 0. The same near miss as the two-port runs, with much longer C1 episodes.
+* **Gated (bank 0, preset `0x7c0=1,0x7c3=0x0400,0x7c6=1,0x7c7=0xff00,0x7cc=1`), limit 1:** the run does not finish. The
+  core's scoreboard watchdog (`VX_scoreboard.sv:239`, `STALL_TIMEOUT` 500,000 cycles) fires at time 1,179,253 for warp 2,
+  so the core stopped making progress at about cycle 89,626. The first strict all-four episode starts at cycle 89,855.
+  Sweep seeds 1 and 2 at limit 1 fail the same way (seed 2 not examined).
+* **Waveform (window around cycle 90,000):** bank 0's request FIFO reaches 14 and stays at 14; port 0's fill queue stays at
+  4 of 4; no handshakes happen; bank 0's fill valid pulses whenever the gate is open while its ready stays 0 (C1); C4 is
+  set. C3 (port `req_valid` with `req_ready` low) was expected and was not checked in the waveform.
+* The read limit is the platform shell model (`VX_MEM_RD_LIMIT`), not a DFV hook. The gate is the existing in-RTL one.
+  No RTL changed.
+* Two-port build, same gate and limits: no deadlock (sections 6 and 7).
+
+Monitor and run lessons:
+* `WBMON4_PERSIST` fires once. With a gate armed C1 is invisible while the gate holds the fill, so `all4` now counts a
+  cycle with the fill held at the gate as C1 (`all4 = (c1 || held) && c2 && c3 && c4`); a gate closure of 1000 cycles
+  gave a false `PERSIST` at cycle 53,960 in this run, before the real freeze. The reliable freeze time is the scoreboard
+  timeout time minus 500,000 cycles (2 time units per cycle). `all4` values from the earlier gated tables used the strict C1.
+* The WBMON build crashed at startup (`free(): invalid pointer`, later a segfault) with an associative array in
+  the latency tracker and with an extra counter; the committed version uses a fixed 256-entry table. Always do a hard clean
+  (`find . -name '*.obj_dir' -exec rm -rf {} +`, remove `librtlsim.so`) and keep `CFG` identical between builds.
+
 ## Conclusion
 
-* A regular software workload on this platform presses the request FIFO to the watermark and gets C1, C3 and C4
-  together, but only when a low read limit throttles the memory bus (1 to 4 per port here). The stock bus never does.
-* The existing bank-0 fill gate gives C2 together with C3 and C4 for tens of thousands of cycles at the same
-  limits, but C1 and C2 almost never coincide (all four: 1 cycle in 32 runs, none persistent). The deadlock was
-  not reproduced, and every run passed.
-* The likely reason is structural (section 7): the request FIFO is raised by installing fills, which empties
-  the fill queue, and holding fills keeps the FIFO empty.
+* Default two-port platform: a regular workload presses the request FIFO to the watermark and gets C1, C3 and C4
+  together, but only with a low read limit (1 to 4 per port); the stock bus never does. The existing bank-0 fill gate
+  adds C2 with C3 and C4, but C1 and C2 almost never coincide (all four: 1 cycle in 32 runs, none persistent). Not
+  reproduced; every run passed.
+* One-port platform (`-DPLATFORM_MEMORY_NUM_BANKS=1`), read limit 1, bank-0 fill-response gate with the LFSR preset:
+  **reproduced.** The core freezes at cycle about 89,600 with bank 0's request FIFO at 14, port 0's fill queue full and
+  no handshakes. Without the gate the same build passes. C1, C2 and C4 are seen; C3 is expected but not yet checked in
+  the waveform.
+* In the directed testbench the deadlock needs a stall source: 6 of 256 seeds with none, 256 of 256 with the core
+  read-data refusal or with the fill-response gate, independent of which banks are gated.
+* The earlier structural explanation for the two-port negative result (section 7) is a hypothesis; the one-port result shows
+  that sharing one fill path makes the overlap reachable with the gate. Why two ports prevent it was not examined.
 
-This is a negative result for this workload, platform, memory model and gate presets. It does not show that the
-overlap is impossible on a regular workload.
+The result is for this workload, platform, read-limit model and gate preset. Its rate over seeds and limits has not been measured.
 
 ## Limits and open items
 
@@ -195,19 +282,19 @@ overlap is impossible on a regular workload.
 * The GTKWave layouts (`gen_gtkw_rtlsim.py`) were reviewed on one run only.
 * The kernel's stack arrays create much non-data store traffic. This probably explains the write-back ratios on banks 1 to 3 even with all data
   stores on bank 0, but it was not verified (the `-t 4` check was never run).
-* rtlsim's memory latency distribution was not measured. A small opt-in measurement in `processor.cpp`
-  (accept time to response time, per port) would give it.
+* Latency was measured on the two-port build only (section 8); the one-port build's was not.
+* The one-port reproduction is one seed with a waveform (cycle about 89,600) and one more failing seed not examined; limits 2 to 4 and
+  more seeds were not run. C3 was not checked in the waveform.
+* Directed-testbench variants with the short latency distribution (section 9) should be repeated with the measured one.
 
 ## Possible next steps (none done)
 
-1. Done in sections 6 and 7: the existing fill gate was used with no RTL change. It gives C2 but not C1&C2.
-   Open: the single all-four cycle (limit 1, seed 5) was not examined in a waveform.
-2. A write-acceptance throttle in `processor.cpp`, so write-backs raise the request FIFO toward the watermark
-   while reads still flow, then combine it with the gate. Simulator change only, off by default. Not written.
-   (Shrinking the FIFO to 4 was considered and dropped: with write-back on its size is `DCACHE_MSHR_SIZE`, so a
-   define would also shrink the MSHRs, and decoupling them would need an RTL change.)
-3. Port upstream's `AXI_BUS` mode and `axi_latency_pipe.h`, or add a latency knob.
-4. A heavier platform (more cores). The all-four-on-one-bank overlap is not measurable with the current monitor.
+1. Rate: sweep limits 1 to 4 and more seeds with the gate on the one-port build; classify a scoreboard `timeout:` as a deadlock
+   (`sweep.sh` currently reports FAIL) and build with `-DSTALL_TIMEOUT=20000` so each case ends in about 110,000 cycles.
+2. Check C3 and the full condition set in the waveform; trace bank 0's FIFO and the fill-queue head around the freeze start.
+3. Why two ports do not deadlock: gate the bank on the other port, or a mask covering both ports' banks.
+4. Re-measure latency on the one-port build and repeat the directed variants with the measured distribution.
+5. A state-triggered gate sequencer (proposal first, no RTL until approved) if the plain LFSR gate is too slow or too rare.
 
 ## Reproduce
 
@@ -234,3 +321,25 @@ bash ../tests/regression/wbstress/monitor/sweep.sh
 Waveform: rebuild with `DEBUG=1 WBMON=1` and `-DTRACING_ALL -DTRACE_START_TIME=<t0>ull -DTRACE_STOP_TIME=<t1>ull`
 added to `CFG`, then `monitor/gen_gtkw_rtlsim.py trace.vcd out.gtkw --banks 4`. Episode times come from the
 `WBMON_EVT` lines. See the wbstress README for details.
+
+One-port build, ungated check, gated run and freeze waveform (section 10):
+
+```bash
+CFG="-DLSU_LINE_SIZE=4 -DVERILATOR_RESET_VALUE=0 -DPLATFORM_MEMORY_NUM_BANKS=1"
+find . -maxdepth 3 -name '*.obj_dir' -exec rm -rf {} + ; rm -f runtime/librtlsim.so
+make -C runtime/rtlsim WBMON=1 CONFIGS="$CFG"
+make -C tests/regression/wbstress run-rtlsim OPTS="-t 16 -m 8 -W 100 -p 100 -q 100 -w 2048 -i 20 -r 1"   # PASSED
+grep -E 'WBMONCFG|WBMONLAT' run.log | grep dcache                  # mem_ports=1, latency histogram
+env VX_MEM_RD_LIMIT=1 VORTEX_DFV_CSRS="0x7c0=1,0x7c3=0x0400,0x7c6=1,0x7c7=0xff00,0x7cc=1" \
+  make -C tests/regression/wbstress run-rtlsim \
+  OPTS="-k kernel_dfv.vxbin -t 16 -m 8 -W 100 -p 100 -q 100 -w 2048 -i 20 -r 1"   # scoreboard timeout, WBMON4_EVT lines
+# waveform: add -DTRACING_ALL -DSTALL_TIMEOUT=20000 -DTRACE_START_TIME=178000 -DTRACE_STOP_TIME=200000 to CFG, build with DEBUG=1
+```
+
+Directed-testbench variants (from `hw/unittest/fill_refusal_deadlock`, `VERILATOR` pointing at a Verilator 5.x):
+
+```bash
+TB_FILE=$PWD/tb_sw_like_mem_gate.sv EXTRA_VFLAGS="$PWD/VX_cache_top_dfv.sv" BUILD_DIR=$PWD/build_gate bash run_test.sh --build
+seq 1 256 | xargs -P 16 -I{} sh -c "./build_gate/fill_refusal_sim +seed={} +traffic=600000 +gate_mask=15 2>&1 | grep '^RESULT'" | grep -c DEADLOCK
+# other variants: TB_FILE=tb_no_core_refusal.sv, tb_sw_like_mem.sv, tb_sw_like_mem_nocr.sv (no EXTRA_VFLAGS needed)
+```

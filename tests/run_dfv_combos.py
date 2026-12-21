@@ -31,6 +31,20 @@ DEFAULT_CONFIGS = " ".join([
     #"-DEXT_F_DISABLE", # Integer-only FPGA/research profile.
 ])
 
+# Platform used by the wbstress deadlock reproduction (docs/wbstress_experiment.md): 4 D$ banks from
+# LSU_LINE_SIZE=4, ONE memory port, 16 KB caches. Selected with --platform wbstress, together with the
+# platform read limit VX_MEM_RD_LIMIT=1 (a shell model in sim/rtlsim/processor.cpp, not a DFV hook).
+WBSTRESS_CONFIGS = " ".join([
+    "-DNUM_CLUSTERS=1",
+    "-DNUM_CORES=1",
+    "-DNUM_WARPS=4",
+    "-DNUM_THREADS=4",
+    "-DLSU_LINE_SIZE=4",
+    "-DVERILATOR_RESET_VALUE=0",
+    "-DPLATFORM_MEMORY_NUM_BANKS=1",
+])
+WBSTRESS_RD_LIMIT = "1"
+
 os.environ.setdefault("CONFIGS", DEFAULT_CONFIGS)
 VORTEX_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 REG_DIR = os.path.join(VORTEX_ROOT, "tests", "regression")
@@ -103,6 +117,11 @@ COMBOS_TYPE2 = [
     "release_threshold": 0xFFF6, "release_forever": 0, "set_threshold": 0x1000},
     {"stalls": (False, False, True,  False, False), "label": "dcache_fill_rsp_backpressure",
     "release_threshold": 0xFFF6, "release_forever": 0, "set_threshold": 0x1000},
+    # The setting that froze wbstress (docs/wbstress_experiment.md): bank 0 fill-response gate, mostly closed
+    # (about 64 cycles open, about 256 closed) and re-arming. Same as
+    # VORTEX_DFV_CSRS="0x7c0=1,0x7c3=0x0400,0x7c6=1,0x7c7=0xff00,0x7cc=1".
+    {"stalls": (False, False, True,  False, False), "label": "dcache_fill_rsp_bank0_deadlock",
+    "release_threshold": 0xFF00, "release_forever": 0, "set_threshold": 0x0400, "fill_bank_mask": 0x1},
 ]
 
 # Type 3: asymmetric slowdown — stall only bank 0, let other banks proceed.
@@ -144,7 +163,12 @@ TEST_APPS = {
     # # "madmax":     "-n4",  # Disabled: requires GPU floating point.
     "mstress":    "-n16",  # Disabled: requires GPU floating point.
     "dfv_stress": "-s64",
+    # wbstress: the workload that reached the deadlock; the DFV kernel applies the host-staged CSRs.
+    "wbstress":   "-k kernel_dfv.vxbin -t 16 -m 8 -W 100 -p 100 -q 100 -w 2048 -i 20 -r 1",
 }
+
+# Apps without the "-d" option and without the DFV CSR report: pass/fail is completion only.
+NO_CSR_REPORT_APPS = {'wbstress'}
 
 
 # Apply the identical type to the host reference and GPU workload.
@@ -224,6 +248,18 @@ def preserve_kernel(app):
 # Raw CSR decoding and result selection
 # =============================================================================
 
+HANG_PATTERNS = (r'\*\*\* .*timeout: wid=', r'TIMEOUT: kernel did not complete')
+
+def hang_reason(path):
+    """Scoreboard watchdog or host timeout in the raw log (read before trim_log drops it)."""
+    with open(path, errors='replace') as stream:
+        text = stream.read()
+    for pattern in HANG_PATTERNS:
+        if re.search(pattern, text):
+            return True
+    return False
+
+
 def extract_perf(lines):
     for line in lines:
         match = re.search(r'PERF:\s*instrs=(\d+),\s*cycles=(\d+),\s*IPC=([\d.]+)', line)
@@ -298,6 +334,9 @@ def main():
     parser.add_argument('--apps', nargs='+', choices=sorted(TEST_APPS), default=list(TEST_APPS))
     parser.add_argument('--csr', action='append', default=[], help='Runtime DFV override NAME=VALUE or ADDRESS=VALUE; repeatable')
     parser.add_argument('--dfv-config', help='Runtime DFV overrides as a JSON object')
+    parser.add_argument('--platform', choices=('default', 'wbstress'), default='default',
+                        help='wbstress: one memory port, LSU_LINE_SIZE=4, read limit 1 (the deadlock platform)')
+    parser.add_argument('--rd-limit', help='VX_MEM_RD_LIMIT for all runs (default: unset, or 1 with --platform wbstress)')
     parser.add_argument('--parse-log', help='Decode both CSR families without a Vortex build/SDK')
     args = parser.parse_args()
     if args.parse_log:
@@ -315,12 +354,21 @@ def main():
         runtime_overrides = dfv_host.overrides(args.csr, args.dfv_config)
     except (ValueError, OSError) as exc:
         parser.error(str(exc))
+    if args.platform == 'wbstress':
+        os.environ['CONFIGS'] = WBSTRESS_CONFIGS
+        os.environ.setdefault('VX_MEM_RD_LIMIT', WBSTRESS_RD_LIMIT)
+    if args.rd_limit:
+        os.environ['VX_MEM_RD_LIMIT'] = args.rd_limit
+    print(f'CONFIGS={os.environ["CONFIGS"]} VX_MEM_RD_LIMIT={os.environ.get("VX_MEM_RD_LIMIT", "unset")}', flush=True)
     combos = {1: COMBOS_TYPE1, 2: COMBOS_TYPE2, 3: COMBOS_TYPE3}[args.type]
     result_dir = os.path.join(LOG_BASE, f'dfv_type{args.type}')
     rows = []
     for app in args.apps:
         directory = os.path.join(result_dir, app)
         os.makedirs(directory, exist_ok=True)
+        if app == 'wbstress':   # run-rtlsim does not build the DFV kernel
+            subprocess.run(['make', '-C', os.path.join('tests', 'regression', 'wbstress'), 'kernel_dfv.vxbin'],
+                           cwd=BUILD_DIR, check=True)
         with preserve_kernel(app):
             for combo in combos:
                 tag = combo_tag(combo)
@@ -334,22 +382,29 @@ def main():
                 if not dynamic:
                     if runtime_overrides: parser.error(f'{app}: rebuild with the host DFV helper')
                     patch_kernel(app, combo)
-                command = ['./ci/blackbox.sh', '--driver=rtlsim', f'--app={app}', f'--args={TEST_APPS[app]} -d']
+                app_args = TEST_APPS[app] + ('' if app in NO_CSR_REPORT_APPS else ' -d')
+                command = ['./ci/blackbox.sh', '--driver=rtlsim', f'--app={app}', f'--args={app_args}']
                 with open(RUN_LOG, 'w') as stream:
                     env = os.environ.copy()
                     env["VORTEX_DFV_TAG_GATES"] = tag_gates
                     env['CONFIGS'] = env.get('CONFIGS', '') + ' ' + app_configs(app)
                     if dynamic: env['VORTEX_DFV_CSRS'] = dfv_host.environment(values)
                     result = subprocess.run(command, cwd=BUILD_DIR, env=env, stdout=stream, stderr=subprocess.STDOUT)
+                hung = hang_reason(RUN_LOG)
                 tail, windows, metrics, intervals, thresholds, error, mismatch = trim_log(RUN_LOG, args.type)
+                if app in NO_CSR_REPORT_APPS:
+                    error = ''   # no CSR report from this kernel
                 instrs, cycles, ipc = extract_perf(tail)
                 coverage = ''
-                if not error:
+                if app in NO_CSR_REPORT_APPS:
+                    coverage = 'n/a'
+                elif not error:
                     try:
                         coverage = target_coverage(windows, args.type, tag)
                     except CollisionReportError as exc:
                         error = str(exc)
-                status = ('SIGMISMATCH' if mismatch else f'FAIL(rc={result.returncode})' if result.returncode
+                status = ('SIGMISMATCH' if mismatch else f'HANG(rc={result.returncode})' if hung
+                          else f'FAIL(rc={result.returncode})' if result.returncode
                           else 'CSR_ERROR' if error else 'PASS')
                 path = os.path.join(directory, f'run_{tag}.log')
                 shutil.move(RUN_LOG, path)
