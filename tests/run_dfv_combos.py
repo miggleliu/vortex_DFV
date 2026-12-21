@@ -290,7 +290,7 @@ def window_metrics(windows, test_type):
     return metrics, intervals, thresholds
 
 
-def trim_log(path, test_type=1, keep=0):
+def trim_log(path, test_type=1, keep=30):
     with open(path, errors='replace') as stream:
         lines = stream.readlines()
     error, windows = '', []
