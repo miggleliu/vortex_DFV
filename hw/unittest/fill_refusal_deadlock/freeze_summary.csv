@@ -1,0 +1,3 @@
+sweep,seeds run,deadlocks,mean freeze,median freeze,min,max
+no_dfv,256,6,336360,391850.0,34448,596885
+dfv,256,256,5928,5852.0,3733,10600
